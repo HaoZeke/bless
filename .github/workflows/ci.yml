@@ -28,6 +28,12 @@ jobs:
       - name: Test
         run: cargo test
 
+      - name: Clippy mongodb
+        run: cargo clippy --features mongodb -- -D warnings
+
+      - name: Test mongodb
+        run: cargo test --features mongodb
+
   check-serve:
     runs-on: ubuntu-latest
     steps:
