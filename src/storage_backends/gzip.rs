@@ -59,6 +59,10 @@ impl Log for GzipLogWrapper {
                     record.level(),
                     record.args()
                 );
+                // The gzip header is written on the first record. The line
+                // itself stays in the encoder until flush, so a killed
+                // process would keep only the 10-byte header.
+                let _ = encoder.flush();
             }
         }
     }
@@ -126,6 +130,29 @@ mod tests {
         assert!(ts.contains('T'), "rfc3339 timestamp: {ts}");
         assert_eq!(level, "INFO");
         assert_eq!(msg, "hello-gzip");
+    }
+
+    #[test]
+    fn log_is_readable_before_finish() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("live.log.gz");
+        let wrapper = GzipLogWrapper::new(path.to_str().unwrap()).unwrap();
+        wrapper.log(
+            &Record::builder()
+                .args(format_args!("live-line"))
+                .level(Level::Info)
+                .target("bless")
+                .module_path(Some("bless"))
+                .file(Some("gzip.rs"))
+                .line(Some(1))
+                .build(),
+        );
+        let logged = std::fs::read(&path).unwrap();
+        assert!(
+            logged.len() > 10,
+            "only the gzip header reached disk ({} bytes)",
+            logged.len()
+        );
     }
 
     fn poison_encoder(wrapper: &GzipLogWrapper) {
