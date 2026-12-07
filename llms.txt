@@ -1,0 +1,10 @@
+# bless
+
+> Rust tool for cryptographic verification and signed artifact blessing.
+
+## Key Links
+
+- Documentation: https://bless.rgoswami.me/
+- Repository: https://github.com/HaoZeke/bless
+- Full technical overview: https://bless.rgoswami.me/llms-full.txt
+- Sitemap: https://bless.rgoswami.me/sitemap.xml
