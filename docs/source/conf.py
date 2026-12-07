@@ -43,3 +43,7 @@ source_suffix = {
     ".rst": "restructuredtext",
     ".md": "markdown",
 }
+
+# -- Discoverability and SEO -------------------------------------------------
+sitemap_url_scheme = "{link}"
+html_extra_path = ["robots.txt", "llms.txt", "llms-full.txt"]

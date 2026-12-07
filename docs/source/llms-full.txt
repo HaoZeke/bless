@@ -1,0 +1,10 @@
+# bless — Full Technical Overview
+
+- Documentation: https://bless.rgoswami.me/
+- Repository: https://github.com/HaoZeke/bless
+
+## Summary
+
+Rust tool for cryptographic verification and signed artifact blessing.
+
+See the documentation site (https://bless.rgoswami.me/) and repository (https://github.com/HaoZeke/bless) for installation, API reference, and usage examples.
