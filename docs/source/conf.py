@@ -5,7 +5,6 @@ release = "0.4.0"
 html_logo = "../../branding/logo/bless_logo.png"
 
 extensions = [
-    "myst_parser",
     "sphinx_sitemap",
     "sphinx.ext.intersphinx",
 ]
@@ -32,16 +31,10 @@ html_context = {
     "source_docs_path": "/docs/source/",
 }
 
-myst_enable_extensions = [
-    "colon_fence",
-    "deflist",
-]
-
 intersphinx_mapping = {}
 
 source_suffix = {
     ".rst": "restructuredtext",
-    ".md": "markdown",
 }
 
 # -- Discoverability and SEO -------------------------------------------------
