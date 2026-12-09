@@ -5,6 +5,10 @@ All notable changes to this project will be documented in this file. See [conven
 ## Unreleased
 
 - - -
+## v0.4.2 - 2026-12-08
+#### CI
+- Use `pixi-version: latest` in `ci_docs.yml` to support `pixi.lock` v7 for GitHub Pages deployment.
+- - -
 ## v0.4.0 - 2026-08-11
 #### Enhancements
 - `bless ls`, `bless show <id>`, and `bless fetch <id>` query local gzip runs; `--use-mongodb` queries `bless.commands`
