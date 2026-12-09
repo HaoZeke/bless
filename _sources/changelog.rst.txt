@@ -3,5 +3,4 @@ Changelog
 =========
 
 
-.. include:: ../../CHANGELOG.md
-   :parser: myst_parser.sphinx_
+See `CHANGELOG.md <https://github.com/HaoZeke/bless/blob/main/CHANGELOG.md>`_ in the repository root for the full version history.
