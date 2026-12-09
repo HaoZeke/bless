@@ -12,7 +12,6 @@ python = ">=3.11"
 pip = "*"
 emacs = "*"
 sphinx = ">=7"
-myst-parser = "*"
 sphinx-sitemap = "*"
 
 [feature.docs.pypi-dependencies]
