@@ -22,22 +22,9 @@
   <meta property="og:url" content="https://bless.rgoswami.me/tutorials/quickstart.html"/>
   <meta property="og:title" content="Quickstart"/>
     <meta name="twitter:card" content="summary"/>
-  <!-- Umami injection -->
-<script
-  defer
-  data-website-id="f2b1113e-1700-40d5-861d-5aaf36f63b2e"
-  src="https://analytics.turtletech.us/script.js"
-></script>
-<script>
-  window.umami = window.umami || { track: function () {} };
-  document.addEventListener("click", function (e) {
-    var link = e.target.closest("a");
-    if (link && link.hostname !== location.hostname) {
-      umami.track("Outbound Link", { url: link.href });
-    }
-  });
-</script>
-<script defer src="https://antics-api.turtletech.us/antics.js"></script></head>
+  <!-- Antics analytics -->
+<script defer src="https://antics-api.turtletech.us/antics.js"></script>
+<script>window.antics=window.antics||{event:function(){}};document.addEventListener('click',function(e){var a=e.target.closest('a');if(a&&a.hostname!==location.hostname)antics.event('Outbound Link',{url:a.href})});</script></head>
 <body><div class="sy-head">
   <div class="sy-head-blur"></div>
   <div class="sy-head-inner sy-container mx-auto">
@@ -355,11 +342,11 @@ data-aria-dark="Switch to auto color mode">
           <span
             >Analytics by
             <a
-              href="https://umami.is/"
+              href="https://antics.turtletech.us/"
               target="_blank"
               rel="noopener noreferrer"
               style="color: inherit; text-decoration: underline"
-              >Umami</a
+              >Antics</a
             ></span
           >
         </span>
