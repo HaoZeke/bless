@@ -1,0 +1,24 @@
+{
+  "projectTitle": "bless",
+  "description": "Rust CLI and library for deterministic snapshot and golden-output verification workflows.",
+  "folders": [
+    "docs",
+    "src",
+    "crates",
+    "examples"
+  ],
+  "excludeFolders": [
+    ".git",
+    ".pixi",
+    "target",
+    "tests"
+  ],
+  "excludeFiles": [
+    "Cargo.lock",
+    "pixi.lock"
+  ],
+  "rules": [
+    "Use documented CLI flags and library APIs for snapshot verification and updates.",
+    "Keep golden fixtures reproducible and explicit in tests."
+  ]
+}
