@@ -58,6 +58,85 @@ struct MongoPersist {
     end_time: std::time::SystemTime,
 }
 
+/// Log SIGINT, SIGTERM, and the other terminal signals the old in-process
+/// main used to print. The task does not exit the process; the command's
+/// own handler still decides that.
+#[cfg(unix)]
+fn watch_termination_signals() {
+    use tokio::signal::unix::{signal, SignalKind};
+
+    tokio::spawn(async {
+        let mut sigterm = match signal(SignalKind::terminate()) {
+            Ok(stream) => stream,
+            Err(err) => {
+                error!("could not watch SIGTERM: {err}");
+                return;
+            }
+        };
+        let mut sigint = match signal(SignalKind::interrupt()) {
+            Ok(stream) => stream,
+            Err(err) => {
+                error!("could not watch SIGINT: {err}");
+                return;
+            }
+        };
+        let mut sighup = match signal(SignalKind::hangup()) {
+            Ok(stream) => stream,
+            Err(err) => {
+                error!("could not watch SIGHUP: {err}");
+                return;
+            }
+        };
+        let mut sigusr1 = match signal(SignalKind::user_defined1()) {
+            Ok(stream) => stream,
+            Err(err) => {
+                error!("could not watch SIGUSR1: {err}");
+                return;
+            }
+        };
+        let mut sigusr2 = match signal(SignalKind::user_defined2()) {
+            Ok(stream) => stream,
+            Err(err) => {
+                error!("could not watch SIGUSR2: {err}");
+                return;
+            }
+        };
+        let mut sigpipe = match signal(SignalKind::pipe()) {
+            Ok(stream) => stream,
+            Err(err) => {
+                error!("could not watch SIGPIPE: {err}");
+                return;
+            }
+        };
+        let mut sigquit = match signal(SignalKind::quit()) {
+            Ok(stream) => stream,
+            Err(err) => {
+                error!("could not watch SIGQUIT: {err}");
+                return;
+            }
+        };
+        let mut sigio = match signal(SignalKind::io()) {
+            Ok(stream) => stream,
+            Err(err) => {
+                error!("could not watch SIGIO: {err}");
+                return;
+            }
+        };
+        loop {
+            tokio::select! {
+                _ = sigterm.recv() => error!("Received SIGTERM"),
+                _ = sigint.recv() => error!("Received SIGINT"),
+                _ = sighup.recv() => error!("Received SIGHUP"),
+                _ = sigusr1.recv() => error!("Received SIGUSR1"),
+                _ = sigusr2.recv() => error!("Received SIGUSR2"),
+                _ = sigpipe.recv() => error!("Received SIGPIPE"),
+                _ = sigquit.recv() => error!("Received SIGQUIT"),
+                _ = sigio.recv() => error!("Received SIGIO"),
+            }
+        }
+    });
+}
+
 /// Parse CLI arguments and run the selected bless command.
 pub fn run() -> Result<ExitCode, BlessError> {
     let cli = Cli::parse();
@@ -70,6 +149,9 @@ async fn run_parsed(cli: Cli) -> Result<ExitCode, BlessError> {
 }
 
 async fn run_async(cli: Cli) -> Result<ExitCode, BlessError> {
+    #[cfg(unix)]
+    watch_termination_signals();
+
     if let Some(ref query) = cli.query {
         #[cfg(feature = "serve")]
         if cli.serve.is_some() || cli.remote.is_some() {
