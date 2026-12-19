@@ -2,7 +2,7 @@ use std::process::{ExitStatus, Stdio};
 use std::time::Duration;
 
 use log::{error, info, warn};
-use tokio::io::{AsyncBufReadExt, BufReader};
+use tokio::io::{AsyncBufReadExt, AsyncRead, BufReader};
 use tokio::process::{Child, Command};
 
 use crate::error::BlessError;
@@ -11,6 +11,10 @@ use crate::error::BlessError;
 use std::os::unix::process::ExitStatusExt;
 
 const PIPE_DRAIN: Duration = Duration::from_millis(250);
+
+/// Bless reads this for its own MongoDB client. Wrapped commands must not
+/// inherit the credential. Every other variable is left intact.
+const SCRUBBED_ENV: &[&str] = &["MONGODB_URI"];
 
 pub fn exit_code_from_status(status: ExitStatus) -> u8 {
     if let Some(code) = status.code() {
@@ -26,11 +30,16 @@ pub fn exit_code_from_status(status: ExitStatus) -> u8 {
 }
 
 pub async fn run_command(command: &str, args: &[String]) -> Result<ExitStatus, BlessError> {
+    // argv is passed through as a vector. Bless does not join it into a shell
+    // command, so arguments that look like flags stay arguments of `command`.
     let mut cmd = Command::new(command);
     cmd.args(args)
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .kill_on_drop(true);
+    for key in SCRUBBED_ENV {
+        cmd.env_remove(key);
+    }
 
     #[cfg(unix)]
     {
@@ -42,21 +51,11 @@ pub async fn run_command(command: &str, args: &[String]) -> Result<ExitStatus, B
     let stdout = child.stdout.take().expect("stdout piped");
     let stderr = child.stderr.take().expect("stderr piped");
 
-    let stdout_task = tokio::spawn(async move {
-        let reader = BufReader::new(stdout);
-        let mut lines = reader.lines();
-        while let Ok(Some(line)) = lines.next_line().await {
-            info!("{}", line);
-        }
-    });
+    let stdout_task =
+        tokio::spawn(async move { read_log_lines(stdout, "stdout", |line| info!("{line}")).await });
 
-    let stderr_task = tokio::spawn(async move {
-        let reader = BufReader::new(stderr);
-        let mut lines = reader.lines();
-        while let Ok(Some(line)) = lines.next_line().await {
-            warn!("{}", line);
-        }
-    });
+    let stderr_task =
+        tokio::spawn(async move { read_log_lines(stderr, "stderr", |line| warn!("{line}")).await });
 
     let status = tokio::select! {
         status = child.wait() => status?,
@@ -67,23 +66,71 @@ pub async fn run_command(command: &str, args: &[String]) -> Result<ExitStatus, B
         }
     };
 
-    drain_readers(stdout_task, stderr_task).await;
+    drain_readers(stdout_task, stderr_task).await?;
 
     Ok(status)
 }
 
+async fn read_log_lines<R, F>(reader: R, stream: &str, mut emit: F) -> std::io::Result<()>
+where
+    R: AsyncRead + Unpin,
+    F: FnMut(String),
+{
+    let mut reader = BufReader::new(reader);
+    let mut buf = Vec::new();
+    loop {
+        buf.clear();
+        let n = reader.read_until(b'\n', &mut buf).await?;
+        if n == 0 {
+            break;
+        }
+        if buf.last() == Some(&b'\n') {
+            buf.pop();
+            if buf.last() == Some(&b'\r') {
+                buf.pop();
+            }
+        }
+        match std::str::from_utf8(&buf) {
+            Ok(line) => emit(line.to_string()),
+            Err(_) => {
+                error!("{stream} contained invalid UTF-8; logging a lossy line and continuing");
+                emit(String::from_utf8_lossy(&buf).into_owned());
+            }
+        }
+    }
+    Ok(())
+}
+
 async fn drain_readers(
-    stdout_task: tokio::task::JoinHandle<()>,
-    stderr_task: tokio::task::JoinHandle<()>,
-) {
+    stdout_task: tokio::task::JoinHandle<std::io::Result<()>>,
+    stderr_task: tokio::task::JoinHandle<std::io::Result<()>>,
+) -> Result<(), BlessError> {
     let stdout_abort = stdout_task.abort_handle();
     let stderr_abort = stderr_task.abort_handle();
     let drain = async {
-        let _ = tokio::join!(stdout_task, stderr_task);
+        let (stdout_res, stderr_res) = tokio::join!(stdout_task, stderr_task);
+        join_reader(stdout_res)?;
+        join_reader(stderr_res)?;
+        Ok(())
     };
-    if tokio::time::timeout(PIPE_DRAIN, drain).await.is_err() {
-        stdout_abort.abort();
-        stderr_abort.abort();
+    match tokio::time::timeout(PIPE_DRAIN, drain).await {
+        Ok(result) => result,
+        Err(_) => {
+            stdout_abort.abort();
+            stderr_abort.abort();
+            Ok(())
+        }
+    }
+}
+
+fn join_reader(res: Result<std::io::Result<()>, tokio::task::JoinError>) -> Result<(), BlessError> {
+    match res {
+        Ok(Ok(())) => Ok(()),
+        Ok(Err(err)) => Err(BlessError::Io(err)),
+        Err(err) if err.is_cancelled() => Ok(()),
+        Err(err) => Err(BlessError::Io(std::io::Error::other(format!(
+            "log reader failed: {err}"
+        )))),
     }
 }
 

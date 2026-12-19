@@ -6,15 +6,19 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
+use crate::safe_fs::create_exclusive;
+
 pub struct GzipLogWrapper {
     encoder: Arc<Mutex<Option<GzEncoder<File>>>>,
     path: PathBuf,
 }
 
 impl GzipLogWrapper {
+    /// Create `filename` without following a trailing symlink or truncating an
+    /// existing file (`O_CREAT | O_EXCL | O_NOFOLLOW`).
     pub fn new(filename: &str) -> io::Result<Self> {
         let path = PathBuf::from(filename);
-        let out_file = File::create(&path)?;
+        let out_file = create_exclusive(&path)?;
         let encoder = GzEncoder::new(out_file, Compression::default());
         Ok(Self {
             encoder: Arc::new(Mutex::new(Some(encoder))),
@@ -22,7 +26,7 @@ impl GzipLogWrapper {
         })
     }
 
-    /// Path passed to [`File::create`] when this wrapper was opened.
+    /// Path passed to the exclusive create when this wrapper was opened.
     #[cfg_attr(not(feature = "mongodb"), allow(dead_code))]
     pub fn path(&self) -> &Path {
         &self.path
@@ -180,5 +184,28 @@ mod tests {
         wrapper.finish().unwrap();
         assert!(path.exists());
         assert!(path.metadata().unwrap().len() > 0);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn new_does_not_follow_symlink() {
+        let dir = tempfile::tempdir().unwrap();
+        let target = dir.path().join("secret");
+        std::fs::write(&target, b"secret").unwrap();
+        let link = dir.path().join("out.log.gz");
+        std::os::unix::fs::symlink(&target, &link).unwrap();
+        let result = GzipLogWrapper::new(link.to_str().unwrap());
+        assert!(result.is_err(), "symlink output must fail");
+        assert_eq!(std::fs::read(&target).unwrap(), b"secret");
+    }
+
+    #[test]
+    fn new_does_not_truncate_existing_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("out.log.gz");
+        std::fs::write(&path, b"keep-me").unwrap();
+        let result = GzipLogWrapper::new(path.to_str().unwrap());
+        assert!(result.is_err(), "existing output must fail");
+        assert_eq!(std::fs::read(&path).unwrap(), b"keep-me");
     }
 }

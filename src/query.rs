@@ -214,6 +214,10 @@ pub(crate) fn uuid_matches_id(uuid: &str, id: &str) -> bool {
 
 pub(crate) fn parse_run_filename(name: &str) -> Option<(String, String, Option<String>)> {
     let stem = name.strip_suffix(".log.gz")?;
+    // Control characters break the TSV `ls` rows and are not bless names.
+    if stem.chars().any(char::is_control) {
+        return None;
+    }
     let (stem, stream) = if let Some(rest) = stem.strip_suffix("_stdout") {
         (rest, Some("stdout".to_string()))
     } else if let Some(rest) = stem.strip_suffix("_stderr") {
@@ -226,11 +230,12 @@ pub(crate) fn parse_run_filename(name: &str) -> Option<(String, String, Option<S
         return None;
     }
     let split_at = stem.len() - UUID_LEN - 1;
-    let (label, uuid_part) = stem.split_at(split_at);
+    // `get` is None when `split_at` falls inside a multibyte scalar.
+    let (label, uuid_part) = stem.get(..split_at).zip(stem.get(split_at..))?;
     if !uuid_part.starts_with('_') {
         return None;
     }
-    let uuid = &uuid_part[1..];
+    let uuid = uuid_part.get(1..)?;
     if label.is_empty() || !is_uuid_like(uuid) {
         return None;
     }
@@ -243,7 +248,10 @@ pub(crate) fn list_local(dir: &Path) -> Result<Vec<LocalRunFile>, BlessError> {
     for entry in entries {
         let entry = entry?;
         let path = entry.path();
-        if !path.is_file() {
+        // `DirEntry::file_type` does not follow symlinks. A planted
+        // `label_uuid.log.gz` symlink must not be listed or fetched.
+        let file_type = entry.file_type()?;
+        if !file_type.is_file() {
             continue;
         }
         let filename = match path.file_name().and_then(|s| s.to_str()) {
@@ -368,7 +376,7 @@ fn fetch_local(
             }
             let src = dir.join(&matched[0].filename);
             let mut stdout = io::stdout();
-            let mut file = fs::File::open(src)?;
+            let mut file = crate::safe_fs::open_read_nofollow(&src)?;
             io::copy(&mut file, &mut stdout)?;
             stdout.flush()?;
         }
@@ -377,7 +385,7 @@ fn fetch_local(
                 return Err(split_single_dest_error(uuid));
             }
             let dest = dest_path(dir, path);
-            fs::copy(dir.join(&matched[0].filename), dest)?;
+            crate::safe_fs::copy_to_new_file(&dir.join(&matched[0].filename), &dest)?;
         }
         None if matched.len() > 1 => {
             for run in matched {
@@ -385,12 +393,12 @@ fn fetch_local(
                     BlessError::Config(format!("split run {uuid} has a file without a stream name"))
                 })?;
                 let dest = dir.join(format!("{uuid}_{stream}.log.gz"));
-                fs::copy(dir.join(&run.filename), dest)?;
+                crate::safe_fs::copy_to_new_file(&dir.join(&run.filename), &dest)?;
             }
         }
         None => {
             let dest = dir.join(format!("{uuid}.log.gz"));
-            fs::copy(dir.join(&matched[0].filename), dest)?;
+            crate::safe_fs::copy_to_new_file(&dir.join(&matched[0].filename), &dest)?;
         }
     }
     Ok(())
@@ -456,7 +464,7 @@ async fn fetch_mongo(
                 return Err(split_single_dest_error(&uuid));
             }
             let dest = dest_path(&std::env::current_dir()?, path);
-            let file = tokio::fs::File::create(&dest).await?;
+            let file = tokio::fs::File::from_std(crate::safe_fs::create_exclusive(&dest)?);
             storage.write_gzip_blob(&docs[0], file).await?;
         }
         None if docs.len() > 1 => {
@@ -467,14 +475,14 @@ async fn fetch_mongo(
                         "split run {uuid} has a document without a stream name"
                     )));
                 }
-                let dest = format!("{uuid}_{stream}.log.gz");
-                let file = tokio::fs::File::create(&dest).await?;
+                let dest = std::path::PathBuf::from(format!("{uuid}_{stream}.log.gz"));
+                let file = tokio::fs::File::from_std(crate::safe_fs::create_exclusive(&dest)?);
                 storage.write_gzip_blob(doc, file).await?;
             }
         }
         None => {
-            let dest = format!("{uuid}.log.gz");
-            let file = tokio::fs::File::create(&dest).await?;
+            let dest = std::path::PathBuf::from(format!("{uuid}.log.gz"));
+            let file = tokio::fs::File::from_std(crate::safe_fs::create_exclusive(&dest)?);
             storage.write_gzip_blob(&docs[0], file).await?;
         }
     }
@@ -679,6 +687,83 @@ mod tests {
         let before = SystemTime::now() - Duration::from_secs(5);
         let runs = list_local(dir.path()).unwrap();
         assert!(runs[0].mtime >= before);
+    }
+
+    #[test]
+    fn parse_run_filename_does_not_panic_on_char_boundary() {
+        // 2-byte UTF-8 scalar straddles the computed UUID split.
+        let name = format!("é{}.log.gz", "x".repeat(36));
+        assert_eq!(parse_run_filename(&name), None);
+
+        let dir = tempfile::tempdir().unwrap();
+        write_gz(dir.path(), &name, b"nope");
+        let runs = list_local(dir.path()).unwrap();
+        assert!(runs.is_empty(), "{runs:?}");
+    }
+
+    #[test]
+    fn parse_run_filename_rejects_control_chars_and_keeps_unicode_labels() {
+        assert_eq!(
+            parse_run_filename(&format!("bad\nname_{UUID_A}.log.gz")),
+            None
+        );
+        assert_eq!(
+            parse_run_filename(&format!("café_{UUID_A}.log.gz")),
+            Some((UUID_A.into(), "café".into(), None))
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn list_local_skips_symlinks() {
+        let dir = tempfile::tempdir().unwrap();
+        let secret = dir.path().join("secret");
+        fs::write(&secret, b"secret").unwrap();
+        let link_name = format!("lab_{UUID_A}.log.gz");
+        std::os::unix::fs::symlink(&secret, dir.path().join(&link_name)).unwrap();
+        let runs = list_local(dir.path()).unwrap();
+        assert!(runs.is_empty(), "{runs:?}");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn fetch_does_not_follow_symlinks_or_truncate() {
+        let dir = tempfile::tempdir().unwrap();
+        let secret = dir.path().join("secret");
+        fs::write(&secret, b"secret-bytes").unwrap();
+        let src_name = format!("lab_{UUID_A}.log.gz");
+        write_gz(dir.path(), &src_name, b"payload");
+        std::os::unix::fs::symlink(&secret, dir.path().join("copy.log.gz")).unwrap();
+        let runs = list_local(dir.path()).unwrap();
+        let matched = resolve_id(&runs, UUID_A).unwrap();
+
+        let err = fetch_local(dir.path(), &matched, Some("copy.log.gz")).unwrap_err();
+        assert_eq!(fs::read(&secret).unwrap(), b"secret-bytes", "{err}");
+
+        fs::write(dir.path().join("keep.log.gz"), b"keep-me").unwrap();
+        let err = fetch_local(dir.path(), &matched, Some("keep.log.gz")).unwrap_err();
+        assert_eq!(
+            fs::read(dir.path().join("keep.log.gz")).unwrap(),
+            b"keep-me",
+            "{err}"
+        );
+
+        let link_name = format!("link_{UUID_B}.log.gz");
+        std::os::unix::fs::symlink(&secret, dir.path().join(&link_name)).unwrap();
+        let spoofed = LocalRunFile {
+            uuid: UUID_B.into(),
+            label: "link".into(),
+            stream: None,
+            filename: link_name,
+            size: 0,
+            mtime: SystemTime::UNIX_EPOCH,
+        };
+        let err = fetch_local(dir.path(), &[&spoofed], None).unwrap_err();
+        assert!(
+            !dir.path().join(format!("{UUID_B}.log.gz")).exists(),
+            "{err}"
+        );
+        assert_eq!(fs::read(&secret).unwrap(), b"secret-bytes");
     }
 
     #[cfg(feature = "mongodb")]

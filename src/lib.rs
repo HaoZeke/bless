@@ -29,6 +29,7 @@ pub mod error;
 pub(crate) mod logger;
 pub(crate) mod query;
 pub mod runner;
+pub(crate) mod safe_fs;
 pub(crate) mod storage_backends;
 
 #[cfg(feature = "serve")]
