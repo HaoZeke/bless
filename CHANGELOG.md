@@ -2,7 +2,9 @@
 All notable changes to this project will be documented in this file. See [conventional commits](https://www.conventionalcommits.org/) for commit guidelines.
 
 - - -
-## Unreleased
+## v0.4.3 - 2026-12-19
+#### Security
+- Harden filesystem writes, symlink guards, UTF-8 parsing, and child process environment isolation.
 #### CI
 - Clippy and test `--features mongodb,serve` on check-serve; MSRV cargo check `--features mongodb,serve`
 
