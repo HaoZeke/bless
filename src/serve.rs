@@ -25,7 +25,7 @@ async fn run_server_inner(addr: &str) -> Result<(), crate::error::BlessError> {
     eprintln!("[serve] listening on {addr}");
     eprintln!("[serve] data dir: {}", data_dir.display());
 
-    let server = BlessServerImpl::new(data_dir);
+    let server = BlessServerImpl::new(data_dir)?;
 
     loop {
         let (stream, remote) = listener.accept().await?;

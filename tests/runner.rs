@@ -6,6 +6,7 @@ mod tests {
 
     static CAPTURED: Mutex<Vec<String>> = Mutex::new(Vec::new());
     static LOGGER: Once = Once::new();
+    static ENV_LOCK: Mutex<()> = Mutex::new(());
 
     struct CaptureLogger;
 
@@ -115,6 +116,73 @@ mod tests {
         let status = result.unwrap();
         assert_eq!(status.code(), None);
         assert_eq!(bless::runner::exit_code_from_status(status), 128 + 15);
+    }
+
+    #[tokio::test]
+    async fn invalid_utf8_does_not_drop_following_lines() {
+        init_capture_logger();
+        let script =
+            r#"printf 'before-utf8-marker\n'; printf '\377\n'; printf 'after-utf8-marker\n'"#;
+        let status = run_command("bash", &["-c".into(), script.into()])
+            .await
+            .expect("command should still finish");
+        assert!(status.success());
+        let lines = captured_lines();
+        assert!(
+            lines.iter().any(|line| line.contains("before-utf8-marker")),
+            "{lines:?}"
+        );
+        assert!(
+            lines.iter().any(|line| line.contains("after-utf8-marker")),
+            "{lines:?}"
+        );
+        assert!(
+            lines.iter().any(|line| line.contains("invalid UTF-8")),
+            "{lines:?}"
+        );
+    }
+
+    #[tokio::test]
+    #[allow(clippy::await_holding_lock)]
+    async fn child_does_not_inherit_mongodb_uri() {
+        init_capture_logger();
+        let _guard = ENV_LOCK.lock().unwrap();
+        let prev = std::env::var("MONGODB_URI").ok();
+        let secret = "mongodb://user:s3cret@127.0.0.1/bless";
+        // SAFETY: exclusive ENV_LOCK. set_var is unsafe on rustc 1.87+.
+        #[allow(unused_unsafe)]
+        unsafe {
+            std::env::set_var("MONGODB_URI", secret);
+        }
+        struct Restore(Option<String>);
+        impl Drop for Restore {
+            fn drop(&mut self) {
+                #[allow(unused_unsafe)]
+                unsafe {
+                    match &self.0 {
+                        Some(value) => std::env::set_var("MONGODB_URI", value),
+                        None => std::env::remove_var("MONGODB_URI"),
+                    }
+                }
+            }
+        }
+        let _restore = Restore(prev);
+
+        let script = r#"printf 'bless-env-marker=[%s]\n' "$MONGODB_URI""#;
+        let status = run_command("bash", &["-c".into(), script.into()])
+            .await
+            .expect("env probe");
+        assert!(status.success());
+        let lines = captured_lines();
+        let hit = lines
+            .iter()
+            .find(|line| line.contains("bless-env-marker="))
+            .unwrap_or_else(|| panic!("missing marker in {lines:?}"));
+        assert!(
+            hit.contains("bless-env-marker=[]"),
+            "child saw MONGODB_URI: {hit}"
+        );
+        assert!(!hit.contains("s3cret"), "{hit}");
     }
 
     #[tokio::test]

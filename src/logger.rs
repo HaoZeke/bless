@@ -2,7 +2,7 @@ use crate::cli::OutputFormat;
 use crate::error::BlessError;
 use crate::storage_backends::gzip::GzipLogWrapper;
 use log::Log;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
 pub struct LoggerConfig<'a> {
@@ -153,14 +153,53 @@ pub(crate) fn resolve_log_targets(config: &LoggerConfig) -> LogTargets {
     }
 }
 
+fn validate_log_name(name: &str) -> Result<(), BlessError> {
+    let path = Path::new(name);
+    let single = path.components().count() == 1
+        && matches!(
+            path.components().next(),
+            Some(std::path::Component::Normal(_))
+        );
+    if name.is_empty()
+        || !single
+        || name.contains(['/', '\\', '\0'])
+        || name.chars().any(char::is_control)
+    {
+        return Err(BlessError::Config(
+            "label must be a single filename component without separators or control characters"
+                .into(),
+        ));
+    }
+    Ok(())
+}
+
+fn validate_default_targets(targets: &LogTargets) -> Result<(), BlessError> {
+    match targets {
+        LogTargets::StdoutOnly => Ok(()),
+        LogTargets::SingleFile(path) => validate_log_name(path),
+        LogTargets::Split { stdout, stderr } => {
+            validate_log_name(stdout)?;
+            validate_log_name(stderr)
+        }
+    }
+}
+
 /// Open gzip wrappers for the resolved targets. Creates no files for `-o -`.
+///
+/// Default names (`--label` / uuid, no explicit `-o`) must stay in the
+/// working directory. Explicit `-o` paths are created exclusively and do not
+/// follow a trailing symlink.
 pub(crate) fn open_gzip_handles(config: &LoggerConfig) -> Result<LoggerHandles, BlessError> {
+    let targets = resolve_log_targets(config);
+    if config.output.is_none() {
+        validate_default_targets(&targets)?;
+    }
     let mut handles = LoggerHandles {
         gzip_logger: None,
         stdout_gzip: None,
         stderr_gzip: None,
     };
-    match resolve_log_targets(config) {
+    match targets {
         LogTargets::StdoutOnly => {}
         LogTargets::SingleFile(path) => {
             handles.gzip_logger = Some(Box::new(GzipLogWrapper::new(&path)?));
@@ -525,5 +564,65 @@ mod tests {
         assert!(!is_stderr_split_level(log::Level::Info));
         assert!(!is_stderr_split_level(log::Level::Trace));
         assert!(!is_stderr_split_level(log::Level::Debug));
+    }
+
+    struct RemoveFile(std::path::PathBuf);
+
+    impl Drop for RemoveFile {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_file(&self.0);
+        }
+    }
+
+    fn assert_rejected_default_label(label: &str, split: bool) {
+        let uuid = uuid::Uuid::new_v4().to_string();
+        let format = fmt();
+        let cfg = LoggerConfig {
+            label,
+            uuid: &uuid,
+            no_timestamp: true,
+            format: &format,
+            output: None,
+            split,
+        };
+        let paths = match resolve_log_targets(&cfg) {
+            LogTargets::StdoutOnly => Vec::new(),
+            LogTargets::SingleFile(path) => vec![path],
+            LogTargets::Split { stdout, stderr } => vec![stdout, stderr],
+        };
+        let _guards: Vec<_> = paths
+            .iter()
+            .map(|p| RemoveFile(Path::new(p).to_path_buf()))
+            .collect();
+        let result = open_gzip_handles(&cfg);
+        let created: Vec<_> = paths
+            .iter()
+            .filter(|p| Path::new(p).exists())
+            .cloned()
+            .collect();
+        assert!(
+            result.is_err(),
+            "label {label:?} split={split} must be rejected"
+        );
+        assert!(
+            created.is_empty(),
+            "label {label:?} wrote outside the explicit -o path: {created:?}"
+        );
+    }
+
+    #[test]
+    fn log_name_allows_spaces_and_unicode() {
+        validate_log_name("my run_abcd.log.gz").unwrap();
+        validate_log_name("café_abcd.log.gz").unwrap();
+    }
+
+    #[test]
+    fn default_label_path_escape_is_rejected() {
+        assert_rejected_default_label("../bless-label-escape", false);
+        assert_rejected_default_label("../bless-label-escape", true);
+        let abs = format!("/tmp/bless-label-abs-{}", uuid::Uuid::new_v4());
+        assert_rejected_default_label(&abs, false);
+        assert_rejected_default_label("a\\b", false);
+        assert_rejected_default_label("a\nb", false);
     }
 }

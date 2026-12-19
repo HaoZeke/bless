@@ -6,7 +6,7 @@ use flate2::Compression;
 use log::Level;
 use std::collections::HashMap;
 use std::fs::{self, File};
-use std::io::Write;
+use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -105,13 +105,13 @@ pub struct BlessServerImpl {
 }
 
 impl BlessServerImpl {
-    pub fn new(data_dir: PathBuf) -> Self {
-        fs::create_dir_all(&data_dir).expect("failed to create data directory");
-        Self {
+    pub fn new(data_dir: PathBuf) -> io::Result<Self> {
+        fs::create_dir_all(&data_dir)?;
+        Ok(Self {
             sessions: Arc::new(Mutex::new(HashMap::new())),
             completed: Arc::new(Mutex::new(Vec::new())),
             data_dir,
-        }
+        })
     }
 }
 
@@ -126,18 +126,9 @@ impl bless_server::Server for BlessServerImpl {
         let uuid = pry!(text(pry!(meta.get_uuid()).to_str()));
         let command = pry!(text(pry!(meta.get_command()).to_str()));
 
-        let filepath = match session_log_path(&self.data_dir, &label, &uuid) {
-            Ok(p) => p,
-            Err(e) => return Promise::err(e),
-        };
-
-        let file = match File::create(&filepath) {
-            Ok(f) => f,
-            Err(e) => {
-                return Promise::err(capnp::Error::failed(format!(
-                    "failed to create log file: {e}"
-                )));
-            }
+        let file = match create_session_log(&self.data_dir, &label, &uuid) {
+            Ok(file) => file,
+            Err(err) => return Promise::err(err),
         };
         let encoder = GzEncoder::new(file, Compression::default());
 
@@ -295,16 +286,33 @@ impl log_sink::Server for LogSinkImpl {
             "duration": duration,
             "line_count": line_count,
         });
-        if let Ok(mut f) = fs::OpenOptions::new()
-            .create(true)
-            .append(true)
-            .open(&index_path)
-        {
-            let _ = writeln!(f, "{}", entry);
+        if let Err(err) = append_session_index(&index_path, &entry) {
+            return Promise::err(capnp::Error::failed(format!(
+                "failed to write session index: {err}"
+            )));
         }
 
         Promise::ok(())
     }
+}
+
+/// `{label}_{uuid}.log.gz` created with `O_EXCL|O_NOFOLLOW`.
+pub(crate) fn create_session_log(
+    data_dir: &Path,
+    label: &str,
+    uuid: &str,
+) -> Result<File, capnp::Error> {
+    let filepath = session_log_path(data_dir, label, uuid)?;
+    crate::safe_fs::create_exclusive(&filepath)
+        .map_err(|err| capnp::Error::failed(format!("failed to create log file: {err}")))
+}
+
+/// Append one JSON line. A symlink at `path` is an error, not a write to its target.
+pub(crate) fn append_session_index(path: &Path, entry: &serde_json::Value) -> io::Result<()> {
+    let mut line = serde_json::to_string(entry)
+        .map_err(|err| io::Error::new(io::ErrorKind::InvalidData, err))?;
+    line.push('\n');
+    crate::safe_fs::append_bytes_nofollow(path, line.as_bytes())
 }
 
 /// Session filename component: `[A-Za-z0-9._-]` only. Rejects `..` and
@@ -401,6 +409,54 @@ mod tests {
     #[test]
     fn rejects_empty() {
         assert!(sanitize_session_component("").is_err());
+    }
+
+    #[test]
+    fn new_returns_error_when_data_dir_cannot_be_created() {
+        let file = tempfile::NamedTempFile::new().unwrap();
+        let bogus = file.path().join("sessions");
+        let created =
+            std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| BlessServerImpl::new(bogus)));
+        let created = created.expect("data directory failure must be returned, not panicked");
+        assert!(created.is_err());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn session_log_does_not_follow_symlink() {
+        let dir = tempfile::tempdir().unwrap();
+        let data = dir.path().join("sessions");
+        fs::create_dir_all(&data).unwrap();
+        let target = dir.path().join("secret");
+        fs::write(&target, b"secret").unwrap();
+        std::os::unix::fs::symlink(&target, data.join("lab_u-1.log.gz")).unwrap();
+        let err = create_session_log(&data, "lab", "u-1").unwrap_err();
+        assert_eq!(fs::read(&target).unwrap(), b"secret", "{err}");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn session_index_append_does_not_follow_symlink() {
+        let dir = tempfile::tempdir().unwrap();
+        let target = dir.path().join("secret");
+        fs::write(&target, b"secret").unwrap();
+        let link = dir.path().join("index.json");
+        std::os::unix::fs::symlink(&target, &link).unwrap();
+        let err = append_session_index(&link, &serde_json::json!({"uuid": "u"})).unwrap_err();
+        assert_eq!(fs::read(&target).unwrap(), b"secret", "{err}");
+    }
+
+    #[test]
+    fn session_index_appends_json_lines() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("index.json");
+        append_session_index(&path, &serde_json::json!({"uuid": "u", "exit_code": 1})).unwrap();
+        append_session_index(&path, &serde_json::json!({"uuid": "v", "exit_code": 0})).unwrap();
+        let body = fs::read_to_string(&path).unwrap();
+        let lines: Vec<_> = body.lines().collect();
+        assert_eq!(lines.len(), 2);
+        assert!(lines[0].contains("\"exit_code\":1"), "{body}");
+        assert!(lines[1].contains("\"uuid\":\"v\""), "{body}");
     }
 
     #[test]
