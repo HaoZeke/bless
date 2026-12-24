@@ -2,3 +2,7 @@
 #+options: toc:nil num:nil
 
 See [[https://github.com/HaoZeke/bless/blob/main/CHANGELOG.md][CHANGELOG.md]] in the repository root for the full version history.
+
+* Unreleased
+
+The edit link on each manual page opens its Org source.
