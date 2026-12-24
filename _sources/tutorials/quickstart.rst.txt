@@ -106,6 +106,6 @@ Clean output without timestamps:
 Next steps
 ----------
 
-- `Store logs in MongoDB <../howto/mongodb-setup.rst>`_
+- `Store logs in MongoDB <../howto/mongodb-setup.html>`_
 
-- `Stream logs to a central server <../howto/serve-mode.rst>`_
+- `Stream logs to a central server <../howto/serve-mode.html>`_

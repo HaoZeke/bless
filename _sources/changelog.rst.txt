@@ -4,3 +4,8 @@ Changelog
 
 
 See `CHANGELOG.md <https://github.com/HaoZeke/bless/blob/main/CHANGELOG.md>`_ in the repository root for the full version history.
+
+Unreleased
+----------
+
+The edit link on each manual page opens its Org source.
