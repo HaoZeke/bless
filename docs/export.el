@@ -12,6 +12,15 @@
   (package-install 'ox-rst))
 
 (require 'ox-rst)
+
+(defun bless-manual-link (text backend _info)
+  "Keep links between Org chapters on the published HTML pages."
+  (if (eq backend 'rst)
+      (replace-regexp-in-string
+       "<\\([[:alnum:]_./-]+\\)\\.rst\\(#[^>]+\\)?>" "<\\1.html\\2>" text)
+    text))
+
+(add-to-list 'org-export-filter-link-functions #'bless-manual-link)
 (require 'ox-publish)
 
 ;; Define the Publishing Project
