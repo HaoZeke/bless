@@ -23,6 +23,10 @@
 (add-to-list 'org-export-filter-link-functions #'bless-manual-link)
 (require 'ox-publish)
 
+;; Concurrent manual builds keep independent publication caches.
+(setq org-publish-timestamp-directory
+      (expand-file-name "build/org-timestamps/" (file-name-directory load-file-name)))
+
 ;; Define the Publishing Project
 (setq org-publish-project-alist
       '(("sphinx-rst"
