@@ -11,4 +11,4 @@ permissions:
 
 jobs:
   policy:
-    uses: stackhands/.github/.github/workflows/policy.yml@2295f1fc3f489f6e8b87476010ce9986bd8ecda9 # main
+    uses: stackhands/.github/.github/workflows/policy.yml@3a6e71bfc27ba019d768fbd91511a2feb149cd07 # main
