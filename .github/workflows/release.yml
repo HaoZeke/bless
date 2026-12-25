@@ -16,4 +16,4 @@ jobs:
       id-token: write
       attestations: write
     steps:
-      - uses: stackhands/.github/.github/actions/release@3a6e71bfc27ba019d768fbd91511a2feb149cd07 # main
+      - uses: stackhands/.github/.github/actions/release@5f32bbaf32c05f02b53ee0672ddd13ac9c021e3d # main

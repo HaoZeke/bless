@@ -7,7 +7,7 @@ branch_whitelist = ["main"]
 tag_prefix = "v"
 
 pre_bump_hooks = [
-  "uv run -q https://raw.githubusercontent.com/stackhands/.github/3a6e71bfc27ba019d768fbd91511a2feb149cd07/tools/release/prepare.py {{version}}",
+  "uv run -q https://raw.githubusercontent.com/stackhands/.github/5f32bbaf32c05f02b53ee0672ddd13ac9c021e3d/tools/release/prepare.py {{version}}",
 ]
 
 [commit_types]
