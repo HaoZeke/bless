@@ -7,20 +7,6 @@ platforms = ["linux-64", "osx-64", "osx-arm64"]
 [dependencies]
 rust = ">=1.88"
 
-[feature.docs.dependencies]
-python = ">=3.11"
-pip = "*"
-emacs = "*"
-sphinx = ">=7"
-sphinx-sitemap = "*"
-
-[feature.docs.pypi-dependencies]
-shibuya = "*"
-
-[feature.docs.tasks]
-orgbld = { cmd = "emacs --batch -l docs/export.el", description = "Export orgmode to RST" }
-docbld = { cmd = "sphinx-build docs/source docs/build -b html", depends-on = ["orgbld"], description = "Build full documentation" }
-
 [feature.rpc.dependencies]
 capnproto = ">=1.0.2,<2"
 
@@ -32,7 +18,17 @@ check = { cmd = "cargo fmt --check && cargo clippy -- -D warnings && cargo test 
 build = { cmd = "cargo build --release" }
 build-mongodb = { cmd = "cargo build --release --features mongodb", description = "Build with MongoDB persist" }
 
+[feature.docs.dependencies]
+emacs = ">=30"
+python = ">=3.12"
+
+[feature.docs.pypi-dependencies]
+meerkat-stats = { git = "https://github.com/TurtleTech-ehf/meerkat", tag = "v0.10.0", extras = ["site"] }
+
+[feature.docs.tasks]
+docbld = "sphinx-build -W --keep-going docs/source docs/build"
+
 [environments]
-docs = { features = ["docs"], solve-group = "default" }
+docs = { features = ["docs"], no-default-feature = true }
 rpc = { features = ["rpc"], solve-group = "default" }
 dev = { features = ["dev"], solve-group = "default" }

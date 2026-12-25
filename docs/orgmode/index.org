@@ -1,15 +1,8 @@
 #+title: bless
-#+options: toc:nil num:nil title:nil
+#+options: toc:nil num:nil
 
-#+begin_export rst
-=====
-bless
-=====
-
-:Author: `Rohit Goswami <https://rgoswami.me>`_
-#+end_export
-
-file:../../branding/logo/bless_logo.png
+#+attr_rst: :width 280px :alt The logo of bless, a red crab below a bright star
+[[file:../../branding/logo/bless_logo.png]]
 
 CLI logging helper for repeated runs with metadata tracking.
 

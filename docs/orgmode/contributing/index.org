@@ -75,16 +75,9 @@ Commits follow the conventional commits format:
 
 * Building documentation
 
-Documentation uses Sphinx with orgmode sources exported to RST:
+The manual is written in Org files under =docs/orgmode=.
+This command builds it into =docs/build=:
 
 #+begin_src bash
-pixi run docbld
-#+end_src
-
-Or manually:
-
-#+begin_src bash
-cd docs
-emacs --batch -l export.el
-sphinx-build -b html source build/html
+pixi run -e docs docbld
 #+end_src
