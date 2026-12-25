@@ -31,6 +31,7 @@ pub(crate) mod query;
 pub mod runner;
 pub(crate) mod safe_fs;
 pub(crate) mod storage_backends;
+pub(crate) mod when;
 
 #[cfg(feature = "serve")]
 #[allow(clippy::all, unused_parens, dead_code)]
@@ -303,10 +304,10 @@ async fn run_local(
                     "{} {} took {} to complete.",
                     command,
                     args.join(" "),
-                    humantime::format_duration(d)
+                    when::duration(d)
                 );
             }
-            humantime::format_duration(d).to_string()
+            when::duration(d)
         }
         Err(e) => {
             error!("Error calculating duration: {}", e);

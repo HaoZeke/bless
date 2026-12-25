@@ -1,5 +1,6 @@
 use crate::error::BlessError;
 use crate::storage_backends::{select_blob_storage, BlobStorageKind};
+use futures::AsyncWriteExt as _;
 use log::trace;
 use mongodb::bson::DateTime;
 use mongodb::bson::{doc, Binary, Bson, Document};
@@ -47,7 +48,6 @@ impl MongoDBStorage {
                     .keys(doc! { "run_uuid": 1, "stream": 1 })
                     .options(IndexOptions::builder().unique(true).build())
                     .build(),
-                None,
             )
             .await?;
         collection
@@ -55,7 +55,6 @@ impl MongoDBStorage {
                 IndexModel::builder()
                     .keys(doc! { "label": 1, "start_time": 1 })
                     .build(),
-                None,
             )
             .await?;
         Ok(Self { collection, db })
@@ -101,9 +100,14 @@ impl MongoDBStorage {
                 );
                 let bucket = self.db.gridfs_bucket(None);
                 let file = tokio::fs::File::open(params.file_path).await?;
-                let file_id = bucket
-                    .upload_from_futures_0_3_reader(filename, file.compat(), None)
-                    .await?;
+                let mut upload = bucket.open_upload_stream(filename).await?;
+                let file_id = upload.id().clone();
+                if let Err(error) = futures::io::copy(file.compat(), &mut upload).await {
+                    // A closed stream would leave a file that lacks its end.
+                    upload.abort().await?;
+                    return Err(error.into());
+                }
+                upload.close().await?;
                 doc.insert("storage", "gridfs");
                 doc.insert("gzip_blob_id", file_id);
             }
@@ -121,7 +125,7 @@ impl MongoDBStorage {
             }
         }
 
-        self.collection.insert_one(doc, None).await?;
+        self.collection.insert_one(doc).await?;
         Ok(())
     }
 
@@ -141,7 +145,7 @@ impl MongoDBStorage {
                 .sort(doc! { "start_time": -1, "stream": 1 })
                 .build()
         };
-        let mut cursor = self.collection.find(filter, opts).await?;
+        let mut cursor = self.collection.find(filter).with_options(opts).await?;
         let mut docs = Vec::new();
         while cursor.advance().await? {
             docs.push(cursor.deserialize_current()?);

@@ -278,13 +278,12 @@ impl Drop for RemoteSession {
 mod tests {
     use super::*;
     use crate::bless_log_capnp::bless_server;
-    use capnp::capability::Promise;
-    use capnp_rpc::pry;
     use capnp_rpc::rpc_twoparty_capnp::Side;
     use capnp_rpc::twoparty::VatNetwork;
     use capnp_rpc::RpcSystem;
     use futures::AsyncReadExt;
     use log::{Level, Record};
+    use std::rc::Rc;
     use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
     use std::sync::Arc;
     use std::time::Duration;
@@ -297,26 +296,26 @@ mod tests {
     }
 
     impl bless_server::Server for FailWriteServer {
-        fn open_session(
-            &mut self,
+        async fn open_session(
+            self: Rc<Self>,
             _params: bless_server::OpenSessionParams,
             mut results: bless_server::OpenSessionResults,
-        ) -> Promise<(), capnp::Error> {
+        ) -> Result<(), capnp::Error> {
             let sink = FailWriteSink {
                 closed: Arc::clone(&self.closed),
                 exit_code: Arc::clone(&self.exit_code),
             };
             results.get().set_sink(capnp_rpc::new_client(sink));
-            Promise::ok(())
+            Ok(())
         }
 
-        fn list_sessions(
-            &mut self,
+        async fn list_sessions(
+            self: Rc<Self>,
             _params: bless_server::ListSessionsParams,
             mut results: bless_server::ListSessionsResults,
-        ) -> Promise<(), capnp::Error> {
+        ) -> Result<(), capnp::Error> {
             results.get().init_sessions(0);
-            Promise::ok(())
+            Ok(())
         }
     }
 
@@ -326,24 +325,24 @@ mod tests {
     }
 
     impl log_sink::Server for FailWriteSink {
-        fn write_batch(
-            &mut self,
+        async fn write_batch(
+            self: Rc<Self>,
             _params: log_sink::WriteBatchParams,
             _results: log_sink::WriteBatchResults,
-        ) -> Promise<(), capnp::Error> {
-            Promise::err(capnp::Error::failed("write_batch failed".into()))
+        ) -> Result<(), capnp::Error> {
+            Err(capnp::Error::failed("write_batch failed".into()))
         }
 
-        fn close(
-            &mut self,
+        async fn close(
+            self: Rc<Self>,
             params: log_sink::CloseParams,
             _results: log_sink::CloseResults,
-        ) -> Promise<(), capnp::Error> {
-            let reader = pry!(params.get());
+        ) -> Result<(), capnp::Error> {
+            let reader = params.get()?;
             self.exit_code
                 .store(reader.get_exit_code(), Ordering::SeqCst);
             self.closed.store(true, Ordering::SeqCst);
-            Promise::ok(())
+            Ok(())
         }
     }
 

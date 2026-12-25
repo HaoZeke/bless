@@ -1,6 +1,7 @@
 use crate::cli::OutputFormat;
 use crate::error::BlessError;
 use crate::storage_backends::gzip::GzipLogWrapper;
+use crate::when;
 use log::Log;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
@@ -240,7 +241,7 @@ pub fn setup_logger_with_extra(
     let stdout_dispatch = fern::Dispatch::new()
         .format(move |out, message, record| match format {
             OutputFormat::Jsonl => {
-                let ts = humantime::format_rfc3339_seconds(SystemTime::now()).to_string();
+                let ts = when::rfc3339(SystemTime::now());
                 let json = serde_json::json!({
                     "ts": ts,
                     "level": record.level().to_string(),
@@ -254,7 +255,7 @@ pub fn setup_logger_with_extra(
                 } else {
                     out.finish(format_args!(
                         "[{} {}] {}",
-                        humantime::format_rfc3339_seconds(SystemTime::now()),
+                        when::rfc3339(SystemTime::now()),
                         record.level(),
                         message
                     ));

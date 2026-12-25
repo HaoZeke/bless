@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use crate::safe_fs::create_exclusive;
+use crate::when;
 
 pub struct GzipLogWrapper {
     encoder: Arc<Mutex<Option<GzEncoder<File>>>>,
@@ -59,7 +60,7 @@ impl Log for GzipLogWrapper {
                 let _ = writeln!(
                     encoder,
                     "[{} {}] {}",
-                    humantime::format_rfc3339_seconds(std::time::SystemTime::now()),
+                    when::rfc3339(std::time::SystemTime::now()),
                     record.level(),
                     record.args()
                 );

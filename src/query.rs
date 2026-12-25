@@ -7,6 +7,7 @@ use std::time::SystemTime;
 
 use crate::cli::{Cli, QueryCommand};
 use crate::error::BlessError;
+use crate::when;
 
 const UUID_LEN: usize = 36;
 
@@ -324,7 +325,7 @@ pub(crate) fn resolve_id<'a>(
 
 fn format_mtime(mtime: SystemTime) -> String {
     match mtime.duration_since(SystemTime::UNIX_EPOCH) {
-        Ok(_) => humantime::format_rfc3339_seconds(mtime).to_string(),
+        Ok(_) => when::rfc3339(mtime),
         Err(_) => "-".into(),
     }
 }
