@@ -1,12 +1,12 @@
-![img](branding/logo/bless_logo.png)
+![The logo of bless, a red crab below a bright star](branding/logo/bless_logo.png)
 
-# About
+# bless
 
 A command line wrapper for repeated runs, with metadata and lightweight
 tracking. Wraps any command, captures stdout/stderr with timestamps, writes
 compressed gzip logs, and optionally stores results in MongoDB.
 
-## Why?
+## Why
 
 During development, a full interface to HPC oriented workflow engines like
 AiiDA, Fireworks, Jobflow, and the like is typically too heavy, and more
@@ -40,7 +40,7 @@ The `--format` flag controls stdout rendering:
 
 The gzip file always uses the timestamped log format regardless of `--format`.
 
-# Installation
+## Installation
 
 From crates.io (gzip-only; no `--use-mongodb`):
 
@@ -91,7 +91,7 @@ Serve mode from a local checkout:
 cargo install --path . --features serve
 ```
 
-# Usage
+## Usage
 
 Basic usage, wrapping a build command:
 
@@ -132,7 +132,7 @@ bless --label run --split -- ./simulation
 # Produces run_{uuid}_stdout.log.gz and run_{uuid}_stderr.log.gz
 ```
 
-## Query stored runs
+### Query stored runs
 
 List gzip files in the current directory whose names look like
 `{label}_{uuid}.log.gz` or the split `*_stdout.log.gz` /
@@ -158,7 +158,7 @@ MONGODB_URI="mongodb://localhost:27017/" bless show 11111111 --use-mongodb
 MONGODB_URI="mongodb://localhost:27017/" bless fetch 11111111 --use-mongodb -o run.log.gz
 ```
 
-## Serve mode (feature-gated)
+### Serve mode (feature-gated)
 
 When built with `--features serve`, `--serve`, `--remote`, and `--local`
 are available.
@@ -192,7 +192,7 @@ Session data is stored under `$XDG_DATA_HOME/bless/sessions/` (or
 `$HOME/.local/share/bless/sessions/`). If neither is set, the server
 uses `.bless_sessions` in the working directory.
 
-## MongoDB
+### MongoDB
 
 Requires a build with `--features mongodb`. Store run output and metadata
 in MongoDB:
@@ -233,7 +233,7 @@ db.commands.find({}, { gzip_blob: 0 })
 db.getCollectionNames().forEach(c=>db[c].drop())
 ```
 
-### Extracting run output
+#### Extracting run output
 
 Prefer the built-in query command (requires `--features mongodb`):
 
@@ -249,15 +249,22 @@ embedded `gzip_blob` Binary is used:
 python scripts/get_db_gzip.py --db-name bless --collection-name commands --query-field args --query-value orca.inp
 ```
 
-# Documentation
-
-The docs site can be built with:
+## Development
 
 ```bash
-pixi run docbld
+cargo test --features mongodb,serve
 ```
 
-# License
+This command builds the [manual](https://bless.rgoswami.me/) into `docs/build/`:
+
+```bash
+pixi run -e docs docbld
+```
+
+[CONTRIBUTING.md](CONTRIBUTING.md) describes a change, and the [shared guide](https://github.com/stackhands/.github/blob/main/RELEASING.md) a release.
+[CHANGELOG.md](CHANGELOG.md) lists the changes.
+
+## License
 
 MIT. However, this is an academic resource, so **please cite** as much as
 possible via:
