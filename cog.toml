@@ -1,37 +1,33 @@
+# `cog bump --auto` sets the version, writes the changelog, commits and tags.
 from_latest_tag = false
 ignore_merge_commits = true
+ignore_fixup_commits = true
 disable_changelog = false
-disable_bump_commit = false
-generate_mono_repository_global_tag = true
-branch_whitelist = []
-skip_ci = "[skip ci]"
-skip_untracked = false
-pre_bump_hooks = []
-post_bump_hooks = []
-pre_package_bump_hooks = []
-post_package_bump_hooks = []
+branch_whitelist = ["main"]
 tag_prefix = "v"
 
-[git_hooks]
+pre_bump_hooks = [
+  "uv run -q https://raw.githubusercontent.com/stackhands/.github/3a6e71bfc27ba019d768fbd91511a2feb149cd07/tools/release/prepare.py {{version}}",
+]
 
 [commit_types]
-enh = { changelog_title = "Enhancements" }
-bug = { changelog_title = "Bugfixes" }
-maint = { changelog_title = "Maintenance" }
-prj = { changelog_title = "Project" }
-doc = { changelog_title = "Documentation" }
-tst = { changelog_title = "Tests" }
-bld = { changelog_title = "Buildsystem" }
-gen = { changelog_title = "Generated" }
-dat = { changelog_title = "Data" }
-bench = { changelog_title = "Benchmarks" }
+feat = { changelog_title = "Features", bump_minor = true }
+fix = { changelog_title = "Bug Fixes", bump_patch = true }
+security = { changelog_title = "Security", bump_patch = true }
+perf = { changelog_title = "Performance", bump_patch = true }
+refactor = { changelog_title = "Refactoring" }
+docs = { changelog_title = "Documentation" }
+test = { changelog_title = "Tests" }
+build = { changelog_title = "Build & Packaging" }
+ci = { changelog_title = "CI & Automation" }
+style = { changelog_title = "Code Style", omit_from_changelog = true }
+chore = { changelog_title = "Maintenance", omit_from_changelog = true }
+revert = { changelog_title = "Reverts", bump_patch = true }
 
 [changelog]
 path = "CHANGELOG.md"
-authors = [
-        { username = "HaoZeke", signature = "Rohit Goswami" }
-]
-
-[bump_profiles]
-
-[packages]
+template = "remote"
+remote = "github.com"
+repository = "bless"
+owner = "HaoZeke"
+authors = [{ signature = "Rohit Goswami", username = "HaoZeke" }]
