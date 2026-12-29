@@ -132,16 +132,32 @@ bless --label run --split -- ./simulation
 # Produces run_{uuid}_stdout.log.gz and run_{uuid}_stderr.log.gz
 ```
 
+HPC / Slurm runs with a log directory, typed Cap'n Proto receipt
+(`schema/bless_receipt.capnp`), graceful `SIGTERM` forwarding, and
+secret redaction:
+
+```bash
+bless --label train --dir logs/bless \
+  --receipt receipts/train.capnp.bin \
+  --term-grace-secs 30 \
+  --redact-env AWS_SECRET_ACCESS_KEY \
+  -- ./train.sh
+bless receipt receipts/train.capnp.bin
+bless receipt receipts/train.capnp.bin --json
+```
+
 ## Query stored runs
 
-List gzip files in the current directory whose names look like
+List gzip files in the current directory (or `--dir DIR`) whose names look like
 `{label}_{uuid}.log.gz` or the split `*_stdout.log.gz` /
 `*_stderr.log.gz` pair. `<id>` is a full `run_uuid` or a unique prefix:
 
 ```bash
 bless ls
+bless --dir logs/bless ls
 bless show 11111111
 bless fetch 11111111-1111-1111-1111-111111111111
+bless receipt receipts/train.capnp.bin
 # writes {uuid}.log.gz; split runs write {uuid}_stdout.log.gz and
 # {uuid}_stderr.log.gz. -o PATH names one file; -o - writes gzip bytes
 # to stdout. Two matching streams with -o is an error.

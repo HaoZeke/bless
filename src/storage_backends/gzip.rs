@@ -16,8 +16,8 @@ pub struct GzipLogWrapper {
 impl GzipLogWrapper {
     /// Create `filename` without following a trailing symlink or truncating an
     /// existing file (`O_CREAT | O_EXCL | O_NOFOLLOW`).
-    pub fn new(filename: &str) -> io::Result<Self> {
-        let path = PathBuf::from(filename);
+    pub fn new(filename: impl AsRef<Path>) -> io::Result<Self> {
+        let path = filename.as_ref().to_path_buf();
         let out_file = create_exclusive(&path)?;
         let encoder = GzEncoder::new(out_file, Compression::default());
         Ok(Self {
@@ -27,7 +27,6 @@ impl GzipLogWrapper {
     }
 
     /// Path passed to the exclusive create when this wrapper was opened.
-    #[cfg_attr(not(feature = "mongodb"), allow(dead_code))]
     pub fn path(&self) -> &Path {
         &self.path
     }

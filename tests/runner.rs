@@ -300,4 +300,287 @@ mod tests {
         let _ = server.kill();
         let _ = server.wait();
     }
+
+    #[test]
+    fn binary_dir_wraps_and_queries_in_target_directory() {
+        let dir = tempfile::tempdir().unwrap();
+        let log_dir = dir.path().join("run-logs");
+        let work_dir = dir.path().join("caller-cwd");
+        std::fs::create_dir_all(&work_dir).unwrap();
+
+        let status = std::process::Command::new(env!("CARGO_BIN_EXE_bless"))
+            .current_dir(&work_dir)
+            .args([
+                "--label",
+                "hpcstep",
+                "--dir",
+                log_dir.to_str().unwrap(),
+                "--",
+                "echo",
+                "from-dir-test",
+            ])
+            .status()
+            .expect("spawn bless with --dir");
+        assert!(status.success());
+
+        let ls = std::process::Command::new(env!("CARGO_BIN_EXE_bless"))
+            .current_dir(&work_dir)
+            .args(["--dir", log_dir.to_str().unwrap(), "ls"])
+            .output()
+            .expect("spawn bless ls");
+        assert!(ls.status.success());
+        let ls_out = String::from_utf8_lossy(&ls.stdout);
+        let row = ls_out.lines().nth(1).expect("expected one run row");
+        let uuid = row.split('\t').next().expect("uuid column");
+        assert!(row.contains("\thpcstep\t"), "{ls_out}");
+
+        let fetch = std::process::Command::new(env!("CARGO_BIN_EXE_bless"))
+            .current_dir(&work_dir)
+            .args(["fetch", uuid, "--dir", log_dir.to_str().unwrap()])
+            .output()
+            .expect("spawn bless fetch");
+        assert!(fetch.status.success(), "{fetch:?}");
+        assert!(work_dir.join(format!("{uuid}.log.gz")).exists());
+    }
+
+    #[test]
+    fn binary_receipt_capnp_roundtrip_slurm_sha256_and_no_json_fallback() {
+        use sha2::{Digest, Sha256};
+
+        let dir = tempfile::tempdir().unwrap();
+        let log_path = dir.path().join("step.log.gz");
+        let receipt_path = dir.path().join("step.capnp.bin");
+
+        let status = std::process::Command::new(env!("CARGO_BIN_EXE_bless"))
+            .env("SLURM_JOB_ID", "2009359")
+            .env("SLURM_JOB_PARTITION", "128cpu_256mem")
+            .env("SLURM_JOB_NODELIST", "amd-compute-2")
+            .args([
+                "--label",
+                "s5core",
+                "-o",
+                log_path.to_str().unwrap(),
+                "--receipt",
+                receipt_path.to_str().unwrap(),
+                "--",
+                "bash",
+                "-c",
+                "echo capnp-receipt-ok",
+            ])
+            .status()
+            .expect("spawn bless with --receipt");
+        assert!(status.success());
+
+        // On-disk receipt must be binary Cap'n Proto, never JSON.
+        let raw_receipt = std::fs::read(&receipt_path).unwrap();
+        assert!(!raw_receipt.is_empty());
+        assert!(
+            serde_json::from_slice::<serde_json::Value>(&raw_receipt).is_err(),
+            "receipt on disk must be binary Cap'n Proto, not JSON"
+        );
+
+        // Compute independent SHA-256 of finalized gzip file.
+        let gz_bytes = std::fs::read(&log_path).unwrap();
+        let expected_sha = format!("{:x}", Sha256::digest(&gz_bytes));
+
+        // Default TSV inspection
+        let tsv = std::process::Command::new(env!("CARGO_BIN_EXE_bless"))
+            .args(["receipt", receipt_path.to_str().unwrap()])
+            .output()
+            .expect("bless receipt");
+        assert!(tsv.status.success(), "{tsv:?}");
+        let tsv_text = String::from_utf8_lossy(&tsv.stdout);
+        assert!(tsv_text.contains("schema_version\t1\n"), "{tsv_text}");
+        assert!(tsv_text.contains("label\ts5core\n"), "{tsv_text}");
+        assert!(tsv_text.contains("exit_code\t0\n"), "{tsv_text}");
+        assert!(tsv_text.contains("slurm.job_id\t2009359\n"), "{tsv_text}");
+        assert!(tsv_text.contains(&expected_sha), "{tsv_text}");
+
+        // Opt-in JSON inspection view
+        let json_out = std::process::Command::new(env!("CARGO_BIN_EXE_bless"))
+            .args(["receipt", receipt_path.to_str().unwrap(), "--json"])
+            .output()
+            .expect("bless receipt --json");
+        assert!(json_out.status.success(), "{json_out:?}");
+        let parsed: serde_json::Value = serde_json::from_slice(&json_out.stdout).unwrap();
+        assert_eq!(parsed["schema_version"], 1);
+        assert_eq!(parsed["label"], "s5core");
+        assert_eq!(parsed["exit_code"], 0);
+        assert_eq!(parsed["signaled_by_bless"], false);
+        assert_eq!(parsed["slurm"]["job_id"], "2009359");
+        assert_eq!(parsed["slurm"]["partition"], "128cpu_256mem");
+        assert_eq!(parsed["slurm"]["nodelist"], "amd-compute-2");
+        assert_eq!(parsed["logs"][0]["stream"], "combined");
+        assert_eq!(parsed["logs"][0]["size_bytes"], gz_bytes.len() as u64);
+        assert_eq!(parsed["logs"][0]["sha256"], expected_sha);
+        #[cfg(unix)]
+        assert!(parsed["max_rss_kib"].as_u64().is_some());
+
+        // Malformed JSON file must be rejected without binary-to-JSON fallback.
+        let fake_json = dir.path().join("fake.json");
+        std::fs::write(&fake_json, br#"{"schema_version":1}"#).unwrap();
+        let bad = std::process::Command::new(env!("CARGO_BIN_EXE_bless"))
+            .args(["receipt", fake_json.to_str().unwrap()])
+            .output()
+            .expect("bless receipt on json");
+        assert_eq!(bad.status.code(), Some(1));
+    }
+
+    #[test]
+    fn binary_scrub_env_and_redact_env_protect_secrets() {
+        use flate2::read::GzDecoder;
+        use std::io::Read;
+
+        let dir = tempfile::tempdir().unwrap();
+        let log_path = dir.path().join("secrets.log.gz");
+        let receipt_path = dir.path().join("secrets.capnp.bin");
+        let scrubbed_val = "SCRUB_ME_99999";
+        let redacted_val = "TOP_SECRET_B2_TOKEN_4242";
+
+        let out = std::process::Command::new(env!("CARGO_BIN_EXE_bless"))
+            .env("MY_SCRUBBED_TOKEN", scrubbed_val)
+            .env("MY_B2_SECRET", redacted_val)
+            .args([
+                "--label",
+                "secrun",
+                "-o",
+                log_path.to_str().unwrap(),
+                "--receipt",
+                receipt_path.to_str().unwrap(),
+                "--scrub-env",
+                "MY_SCRUBBED_TOKEN",
+                "--redact-env",
+                "MY_B2_SECRET",
+                "--",
+                "bash",
+                "-c",
+                r#"printf 'scrub=[%s] len=%d leak=%s\n' "${MY_SCRUBBED_TOKEN:-}" "${#MY_B2_SECRET}" "$MY_B2_SECRET"; printf 'err=%s\n' "$MY_B2_SECRET" >&2"#,
+            ])
+            .output()
+            .expect("spawn bless with scrub/redact");
+        assert!(out.status.success(), "{out:?}");
+
+        let stdout_text = String::from_utf8_lossy(&out.stdout);
+        assert!(stdout_text.contains("scrub=[]"), "{stdout_text}");
+        assert!(
+            stdout_text.contains(&format!("len={}", redacted_val.len())),
+            "child must still see redacted var in its env: {stdout_text}"
+        );
+        assert!(stdout_text.contains("leak=[REDACTED]"), "{stdout_text}");
+        assert!(stdout_text.contains("err=[REDACTED]"), "{stdout_text}");
+        assert!(!stdout_text.contains(scrubbed_val), "{stdout_text}");
+        assert!(!stdout_text.contains(redacted_val), "{stdout_text}");
+
+        let mut gz_text = String::new();
+        GzDecoder::new(std::fs::File::open(&log_path).unwrap())
+            .read_to_string(&mut gz_text)
+            .unwrap();
+        assert!(gz_text.contains("leak=[REDACTED]"), "{gz_text}");
+        assert!(gz_text.contains("err=[REDACTED]"), "{gz_text}");
+        assert!(!gz_text.contains(redacted_val), "{gz_text}");
+        assert!(!gz_text.contains(scrubbed_val), "{gz_text}");
+
+        let raw_receipt = std::fs::read(&receipt_path).unwrap();
+        assert!(
+            !raw_receipt
+                .windows(redacted_val.len())
+                .any(|w| w == redacted_val.as_bytes()),
+            "receipt bytes must never contain secret values"
+        );
+        let json_out = std::process::Command::new(env!("CARGO_BIN_EXE_bless"))
+            .args(["receipt", receipt_path.to_str().unwrap(), "--json"])
+            .output()
+            .expect("bless receipt --json");
+        let parsed: serde_json::Value = serde_json::from_slice(&json_out.stdout).unwrap();
+        assert!(parsed["scrubbed_env"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|v| v == "MY_SCRUBBED_TOKEN"));
+        assert!(parsed["redacted_env"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|v| v == "MY_B2_SECRET"));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn binary_sigterm_forwards_to_child_finalizes_gzip_and_writes_receipt() {
+        use flate2::read::GzDecoder;
+        use std::io::{BufRead, BufReader, Read};
+        use std::process::{Command, Stdio};
+        use std::time::{Duration, Instant};
+
+        let dir = tempfile::tempdir().unwrap();
+        let log_path = dir.path().join("term.log.gz");
+        let receipt_path = dir.path().join("term.capnp.bin");
+
+        let mut child = Command::new(env!("CARGO_BIN_EXE_bless"))
+            .args([
+                "--label",
+                "slurm-term",
+                "--term-grace-secs",
+                "3",
+                "-o",
+                log_path.to_str().unwrap(),
+                "--receipt",
+                receipt_path.to_str().unwrap(),
+                "--",
+                "bash",
+                "-c",
+                r#"trap 'echo child-caught-sigterm; exit 143' TERM; echo child-ready; while true; do sleep 0.1; done"#,
+            ])
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .expect("spawn bless for SIGTERM test");
+
+        let stdout = child.stdout.take().expect("stdout piped");
+        let (tx, rx) = std::sync::mpsc::channel::<String>();
+        std::thread::spawn(move || {
+            let reader = BufReader::new(stdout);
+            for line in reader.lines().map_while(Result::ok) {
+                let _ = tx.send(line);
+            }
+        });
+
+        let deadline = Instant::now() + Duration::from_secs(5);
+        let mut ready = false;
+        while Instant::now() < deadline {
+            if let Ok(line) = rx.recv_timeout(Duration::from_millis(50)) {
+                if line.contains("child-ready") {
+                    ready = true;
+                    break;
+                }
+            }
+        }
+        assert!(ready, "child never printed child-ready before timeout");
+
+        // SAFETY: sending SIGTERM to our spawned bless test subprocess.
+        unsafe {
+            libc::kill(child.id() as libc::pid_t, libc::SIGTERM);
+        }
+
+        let status = child.wait().expect("wait bless after SIGTERM");
+        assert_eq!(status.code(), Some(143));
+
+        // Gzip trailer must be intact and contain the child's trap line.
+        let mut gz_text = String::new();
+        GzDecoder::new(std::fs::File::open(&log_path).unwrap())
+            .read_to_string(&mut gz_text)
+            .expect("gzip must be cleanly finalized on SIGTERM");
+        assert!(gz_text.contains("child-caught-sigterm"), "{gz_text}");
+
+        // Cap'n Proto receipt must be written and record signaled_by_bless = true.
+        let json_out = Command::new(env!("CARGO_BIN_EXE_bless"))
+            .args(["receipt", receipt_path.to_str().unwrap(), "--json"])
+            .output()
+            .expect("inspect SIGTERM receipt");
+        assert!(json_out.status.success(), "{json_out:?}");
+        let parsed: serde_json::Value = serde_json::from_slice(&json_out.stdout).unwrap();
+        assert_eq!(parsed["exit_code"], 143);
+        assert_eq!(parsed["signaled_by_bless"], true);
+        assert_eq!(parsed["logs"].as_array().unwrap().len(), 1);
+    }
 }

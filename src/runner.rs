@@ -1,4 +1,7 @@
+use std::collections::BTreeSet;
+use std::fmt;
 use std::process::{ExitStatus, Stdio};
+use std::sync::Arc;
 use std::time::Duration;
 
 use log::{error, info, warn};
@@ -11,10 +14,136 @@ use crate::error::BlessError;
 use std::os::unix::process::ExitStatusExt;
 
 const PIPE_DRAIN: Duration = Duration::from_millis(250);
+const DEFAULT_TERM_GRACE: Duration = Duration::from_secs(10);
+#[cfg(unix)]
+const SIGINT_GRACE: Duration = Duration::from_millis(200);
 
 /// Bless reads this for its own MongoDB client. Wrapped commands must not
-/// inherit the credential. Every other variable is left intact.
-const SCRUBBED_ENV: &[&str] = &["MONGODB_URI"];
+/// inherit the credential. Every other variable is left intact unless named
+/// with `--scrub-env`.
+pub(crate) const SCRUBBED_ENV: &[&str] = &["MONGODB_URI"];
+
+/// Redacts exact secret values resolved from `--redact-env` variables before
+/// captured lines or receipt arguments reach logs or disk.
+#[derive(Clone, Default)]
+pub struct Redactor {
+    secrets: Arc<Vec<String>>,
+}
+
+impl fmt::Debug for Redactor {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Redactor")
+            .field("count", &self.secrets.len())
+            .field("values", &"[REDACTED]")
+            .finish()
+    }
+}
+
+impl Redactor {
+    /// Build a redactor from literal secret values (sorted longest-first).
+    pub fn from_values<I, S>(values: I) -> Self
+    where
+        I: IntoIterator<Item = S>,
+        S: Into<String>,
+    {
+        let mut unique: Vec<String> = values
+            .into_iter()
+            .map(Into::into)
+            .filter(|v| !v.is_empty())
+            .collect();
+        unique.sort_by(|a, b| b.len().cmp(&a.len()).then_with(|| a.cmp(b)));
+        unique.dedup();
+        Self {
+            secrets: Arc::new(unique),
+        }
+    }
+
+    /// Resolve non-empty values for `names` from the current process environment.
+    ///
+    /// Returns the [`Redactor`] and the sorted, deduplicated list of variable
+    /// names (never values).
+    pub fn from_env_vars(names: &[String]) -> Result<(Self, Vec<String>), BlessError> {
+        let mut sorted = BTreeSet::new();
+        for name in names {
+            validate_env_var_name("--redact-env", name)?;
+            sorted.insert(name.clone());
+        }
+        let values: Vec<String> = sorted
+            .iter()
+            .filter_map(|name| std::env::var(name).ok())
+            .filter(|v| !v.is_empty())
+            .collect();
+        Ok((Self::from_values(values), sorted.into_iter().collect()))
+    }
+
+    /// Replace every configured secret value in `text` with `"[REDACTED]"`.
+    pub fn redact(&self, text: &str) -> String {
+        if self.secrets.is_empty() || text.is_empty() {
+            return text.to_string();
+        }
+        let mut out = text.to_string();
+        for secret in self.secrets.iter() {
+            if out.contains(secret.as_str()) {
+                out = out.replace(secret.as_str(), "[REDACTED]");
+            }
+        }
+        out
+    }
+}
+
+/// Validate a variable name passed to `--scrub-env` or `--redact-env`.
+pub(crate) fn validate_env_var_name(flag: &str, name: &str) -> Result<(), BlessError> {
+    if name.is_empty()
+        || name.trim() != name
+        || name.contains(['=', '\0'])
+        || name.chars().any(char::is_control)
+    {
+        return Err(BlessError::Config(format!(
+            "{flag} requires a valid environment variable name (got '{name}')"
+        )));
+    }
+    Ok(())
+}
+
+/// Build the sorted, deduplicated list of scrubbed env var names (always
+/// including `MONGODB_URI`).
+pub(crate) fn normalize_scrub_env(extra: &[String]) -> Result<Vec<String>, BlessError> {
+    let mut names = BTreeSet::new();
+    for builtin in SCRUBBED_ENV {
+        names.insert((*builtin).to_string());
+    }
+    for name in extra {
+        validate_env_var_name("--scrub-env", name)?;
+        names.insert(name.clone());
+    }
+    Ok(names.into_iter().collect())
+}
+
+/// Execution options for [`run_command_with_options`].
+#[derive(Debug, Clone)]
+pub struct RunOptions {
+    pub scrub_env: Vec<String>,
+    pub redactor: Redactor,
+    pub term_grace: Duration,
+}
+
+impl Default for RunOptions {
+    fn default() -> Self {
+        Self {
+            scrub_env: Vec::new(),
+            redactor: Redactor::default(),
+            term_grace: DEFAULT_TERM_GRACE,
+        }
+    }
+}
+
+/// Result returned by [`run_command_with_options`].
+#[derive(Debug)]
+pub struct RunResult {
+    pub status: ExitStatus,
+    pub signaled_by_bless: bool,
+    pub max_rss_kib: Option<u64>,
+}
 
 pub fn exit_code_from_status(status: ExitStatus) -> u8 {
     if let Some(code) = status.code() {
@@ -29,7 +158,62 @@ pub fn exit_code_from_status(status: ExitStatus) -> u8 {
     1
 }
 
+/// POSIX signal number that terminated the child, if any.
+pub fn signal_from_status(status: ExitStatus) -> Option<u32> {
+    #[cfg(unix)]
+    {
+        status.signal().and_then(|s| u32::try_from(s).ok())
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = status;
+        None
+    }
+}
+
+/// Peak RSS in KiB of reaped child processes (`getrusage(RUSAGE_CHILDREN)`).
+#[cfg(unix)]
+pub fn children_max_rss_kib() -> Option<u64> {
+    // SAFETY: `rusage` is a plain C struct where all-zero bytes are valid.
+    let mut usage: libc::rusage = unsafe { std::mem::zeroed() };
+    // SAFETY: `usage` is valid writable memory for getrusage(2).
+    let rc = unsafe { libc::getrusage(libc::RUSAGE_CHILDREN, &mut usage) };
+    if rc != 0 || usage.ru_maxrss <= 0 {
+        return None;
+    }
+    let raw = usage.ru_maxrss as u64;
+    // Linux and BSD report ru_maxrss in KiB; macOS reports bytes.
+    #[cfg(target_os = "macos")]
+    let kib = raw / 1024;
+    #[cfg(not(target_os = "macos"))]
+    let kib = raw;
+    Some(kib)
+}
+
+#[cfg(not(unix))]
+pub fn children_max_rss_kib() -> Option<u64> {
+    None
+}
+
 pub async fn run_command(command: &str, args: &[String]) -> Result<ExitStatus, BlessError> {
+    let result = run_command_with_options(command, args, &RunOptions::default()).await?;
+    Ok(result.status)
+}
+
+pub async fn run_command_with_options(
+    command: &str,
+    args: &[String],
+    opts: &RunOptions,
+) -> Result<RunResult, BlessError> {
+    let scrubbed = normalize_scrub_env(&opts.scrub_env)?;
+
+    // Register Unix termination handlers before spawning so a SIGTERM/SIGINT
+    // arriving immediately after fork is still forwarded cleanly.
+    #[cfg(unix)]
+    let mut sigterm = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())?;
+    #[cfg(unix)]
+    let mut sigint = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::interrupt())?;
+
     // argv is passed through as a vector. Bless does not join it into a shell
     // command, so arguments that look like flags stay arguments of `command`.
     let mut cmd = Command::new(command);
@@ -37,7 +221,7 @@ pub async fn run_command(command: &str, args: &[String]) -> Result<ExitStatus, B
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .kill_on_drop(true);
-    for key in SCRUBBED_ENV {
+    for key in &scrubbed {
         cmd.env_remove(key);
     }
 
@@ -48,27 +232,66 @@ pub async fn run_command(command: &str, args: &[String]) -> Result<ExitStatus, B
 
     let mut child = cmd.spawn()?;
 
-    let stdout = child.stdout.take().expect("stdout piped");
-    let stderr = child.stderr.take().expect("stderr piped");
+    let stdout = child
+        .stdout
+        .take()
+        .ok_or_else(|| BlessError::Io(std::io::Error::other("stdout pipe unavailable")))?;
+    let stderr = child
+        .stderr
+        .take()
+        .ok_or_else(|| BlessError::Io(std::io::Error::other("stderr pipe unavailable")))?;
 
-    let stdout_task =
-        tokio::spawn(async move { read_log_lines(stdout, "stdout", |line| info!("{line}")).await });
+    let out_redactor = opts.redactor.clone();
+    let stdout_task = tokio::spawn(async move {
+        read_log_lines(stdout, "stdout", |line| {
+            let clean = out_redactor.redact(&line);
+            info!("{clean}");
+        })
+        .await
+    });
 
-    let stderr_task =
-        tokio::spawn(async move { read_log_lines(stderr, "stderr", |line| warn!("{line}")).await });
+    let err_redactor = opts.redactor.clone();
+    let stderr_task = tokio::spawn(async move {
+        read_log_lines(stderr, "stderr", |line| {
+            let clean = err_redactor.redact(&line);
+            warn!("{clean}");
+        })
+        .await
+    });
 
-    let status = tokio::select! {
-        status = child.wait() => status?,
+    #[cfg(unix)]
+    let (status, signaled_by_bless) = tokio::select! {
+        status = child.wait() => (status?, false),
+        _ = sigterm.recv() => {
+            error!("Received SIGTERM; forwarding to child process group");
+            let status = forward_signal_to_child(&mut child, libc::SIGTERM, opts.term_grace).await?;
+            (status, true)
+        }
+        _ = sigint.recv() => {
+            error!("Received SIGINT; forwarding to child process group");
+            let status = forward_signal_to_child(&mut child, libc::SIGINT, SIGINT_GRACE).await?;
+            (status, true)
+        }
+    };
+
+    #[cfg(not(unix))]
+    let (status, signaled_by_bless) = tokio::select! {
+        status = child.wait() => (status?, false),
         _ = tokio::signal::ctrl_c() => {
-            interrupt_child(&mut child).await;
+            let _ = child.kill().await;
             error!("Interrupted by signal");
-            child.wait().await?
+            (child.wait().await?, true)
         }
     };
 
     drain_readers(stdout_task, stderr_task).await?;
+    let max_rss_kib = children_max_rss_kib();
 
-    Ok(status)
+    Ok(RunResult {
+        status,
+        signaled_by_bless,
+        max_rss_kib,
+    })
 }
 
 async fn read_log_lines<R, F>(reader: R, stream: &str, mut emit: F) -> std::io::Result<()>
@@ -135,34 +358,30 @@ fn join_reader(res: Result<std::io::Result<()>, tokio::task::JoinError>) -> Resu
 }
 
 #[cfg(unix)]
-async fn interrupt_child(child: &mut Child) {
-    const INTERRUPT_GRACE: Duration = Duration::from_millis(200);
-
+async fn forward_signal_to_child(
+    child: &mut Child,
+    sig: libc::c_int,
+    grace: Duration,
+) -> std::io::Result<ExitStatus> {
     if let Some(pid) = child.id() {
         // process_group(0) makes the child's pid the process group id.
         let pgid = pid as i32;
         // SAFETY: `-pgid` is the child's process group. kill(2) with a
         // negative pid targets that group; ESRCH is ignored if it is gone.
         unsafe {
-            libc::kill(-pgid, libc::SIGINT);
+            libc::kill(-pgid, sig);
         }
         tokio::select! {
-            status = child.wait() => {
-                let _ = status;
-                return;
-            }
-            _ = tokio::time::sleep(INTERRUPT_GRACE) => {}
+            status = child.wait() => return status,
+            _ = tokio::time::sleep(grace) => {}
         }
+        // SAFETY: escalate to SIGKILL on the same child process group after grace.
         unsafe {
             libc::kill(-pgid, libc::SIGKILL);
         }
     }
     let _ = child.kill().await;
-}
-
-#[cfg(windows)]
-async fn interrupt_child(child: &mut Child) {
-    let _ = child.kill().await;
+    child.wait().await
 }
 
 #[cfg(test)]
@@ -177,9 +396,11 @@ mod tests {
     fn maps_unix_signal_to_128_plus_n() {
         let term = ExitStatus::from_raw(libc::SIGTERM);
         assert_eq!(exit_code_from_status(term), 128 + libc::SIGTERM as u8);
+        assert_eq!(signal_from_status(term), Some(libc::SIGTERM as u32));
 
         let kill = ExitStatus::from_raw(libc::SIGKILL);
         assert_eq!(exit_code_from_status(kill), 128 + libc::SIGKILL as u8);
+        assert_eq!(signal_from_status(kill), Some(libc::SIGKILL as u32));
 
         let int = ExitStatus::from_raw(libc::SIGINT);
         assert_eq!(exit_code_from_status(int), 128 + libc::SIGINT as u8);
@@ -190,8 +411,31 @@ mod tests {
     fn maps_unix_wait_status_exit_code() {
         let status = ExitStatus::from_raw(42 << 8);
         assert_eq!(exit_code_from_status(status), 42);
+        assert_eq!(signal_from_status(status), None);
 
         let status = ExitStatus::from_raw(0);
         assert_eq!(exit_code_from_status(status), 0);
+        assert_eq!(signal_from_status(status), None);
+    }
+
+    #[test]
+    fn redactor_replaces_longest_first_and_redacts_debug() {
+        let redactor = Redactor::from_values(["abc", "abcdef", ""]);
+        assert_eq!(
+            redactor.redact("key=abcdef and abc"),
+            "key=[REDACTED] and [REDACTED]"
+        );
+        let dbg = format!("{redactor:?}");
+        assert!(!dbg.contains("abcdef"), "Debug leaked secret: {dbg}");
+        assert!(!dbg.contains("abc"), "Debug leaked secret: {dbg}");
+        assert!(dbg.contains("[REDACTED]"), "{dbg}");
+    }
+
+    #[test]
+    fn normalize_scrub_env_includes_builtin_and_validates() {
+        let names = normalize_scrub_env(&["B2_KEY".into(), "MONGODB_URI".into()]).unwrap();
+        assert_eq!(names, vec!["B2_KEY".to_string(), "MONGODB_URI".to_string()]);
+        assert!(normalize_scrub_env(&["BAD=NAME".into()]).is_err());
+        assert!(normalize_scrub_env(&["".into()]).is_err());
     }
 }

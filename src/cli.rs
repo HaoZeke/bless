@@ -1,3 +1,5 @@
+use std::path::PathBuf;
+
 use clap::{Parser, Subcommand, ValueEnum};
 
 #[derive(Debug, Clone, ValueEnum, Default)]
@@ -18,6 +20,26 @@ pub(crate) struct Cli {
     /// Label for the run
     #[arg(long, default_value = "default_label")]
     pub label: String,
+
+    /// Directory for default gzip logs and query subcommands (ls, show, fetch)
+    #[arg(long, global = true, value_name = "DIR")]
+    pub dir: Option<PathBuf>,
+
+    /// Write a typed Cap'n Proto RunReceipt (*.capnp.bin) after the command exits
+    #[arg(long, value_name = "PATH")]
+    pub receipt: Option<PathBuf>,
+
+    /// Remove an environment variable from the wrapped child process (repeatable)
+    #[arg(long = "scrub-env", value_name = "VAR")]
+    pub scrub_env: Vec<String>,
+
+    /// Keep VAR in the child environment, but redact its value in captured logs (repeatable)
+    #[arg(long = "redact-env", value_name = "VAR")]
+    pub redact_env: Vec<String>,
+
+    /// Seconds to wait after forwarding SIGTERM to the child process group before SIGKILL
+    #[arg(long, default_value_t = 10, value_name = "SECS")]
+    pub term_grace_secs: u64,
 
     /// Store output in MongoDB
     #[cfg(feature = "mongodb")]
@@ -80,7 +102,7 @@ pub(crate) struct Cli {
     #[arg(long, requires = "remote")]
     pub local: bool,
 
-    /// Query stored runs (`ls`, `show`, `fetch`) instead of wrapping a command
+    /// Query stored runs (`ls`, `show`, `fetch`, `receipt`) instead of wrapping a command
     #[command(subcommand)]
     pub query: Option<QueryCommand>,
 
@@ -95,7 +117,7 @@ pub(crate) struct Cli {
     pub command: Vec<String>,
 }
 
-/// Inspect gzip runs in the current directory, or MongoDB with `--use-mongodb`.
+/// Inspect gzip runs or Cap'n Proto receipts, or MongoDB with `--use-mongodb`.
 #[derive(Subcommand, Debug, Clone, PartialEq, Eq)]
 pub(crate) enum QueryCommand {
     /// List gzip runs
@@ -115,6 +137,14 @@ pub(crate) enum QueryCommand {
         /// `{uuid}_stderr.log.gz` when the run is split.
         #[arg(short, long)]
         output: Option<String>,
+    },
+    /// Decode and inspect a Cap'n Proto RunReceipt file
+    Receipt {
+        /// Path to the `.capnp.bin` receipt file
+        path: PathBuf,
+        /// Render decoded receipt fields as JSON (inspection view only)
+        #[arg(long)]
+        json: bool,
     },
 }
 
@@ -136,6 +166,7 @@ impl Cli {
 mod tests {
     use super::{Cli, QueryCommand};
     use clap::Parser;
+    use std::path::PathBuf;
 
     #[cfg(feature = "mongodb")]
     static MONGO_DEST_ENV: std::sync::Mutex<()> = std::sync::Mutex::new(());
@@ -148,6 +179,11 @@ mod tests {
         assert_eq!(cli.label, "test");
         assert_eq!(cli.command, vec!["echo", "hi"]);
         assert!(cli.query.is_none());
+        assert!(cli.dir.is_none());
+        assert!(cli.receipt.is_none());
+        assert!(cli.scrub_env.is_empty());
+        assert!(cli.redact_env.is_empty());
+        assert_eq!(cli.term_grace_secs, 10);
         assert!(!cli.no_timestamp);
         assert!(!cli.split);
         #[cfg(feature = "mongodb")]
@@ -160,6 +196,18 @@ mod tests {
             "bless",
             "--label",
             "myrun",
+            "--dir",
+            "/tmp/logs",
+            "--receipt",
+            "/tmp/run.capnp.bin",
+            "--scrub-env",
+            "TOKEN_A",
+            "--scrub-env",
+            "TOKEN_B",
+            "--redact-env",
+            "AWS_SECRET_ACCESS_KEY",
+            "--term-grace-secs",
+            "30",
             "--no-timestamp",
             "--format",
             "jsonl",
@@ -173,10 +221,46 @@ mod tests {
         assert!(cli.is_ok());
         let cli = cli.unwrap();
         assert_eq!(cli.label, "myrun");
+        assert_eq!(cli.dir, Some(PathBuf::from("/tmp/logs")));
+        assert_eq!(cli.receipt, Some(PathBuf::from("/tmp/run.capnp.bin")));
+        assert_eq!(cli.scrub_env, vec!["TOKEN_A", "TOKEN_B"]);
+        assert_eq!(cli.redact_env, vec!["AWS_SECRET_ACCESS_KEY"]);
+        assert_eq!(cli.term_grace_secs, 30);
         assert!(cli.no_timestamp);
         assert!(cli.split);
         assert_eq!(cli.output, Some("/tmp/out.log.gz".into()));
         assert_eq!(cli.command, vec!["make", "-j8"]);
+    }
+
+    #[test]
+    fn parse_receipt_subcommand() {
+        let cli = Cli::try_parse_from(["bless", "receipt", "step.capnp.bin"]).unwrap();
+        assert_eq!(
+            cli.query,
+            Some(QueryCommand::Receipt {
+                path: PathBuf::from("step.capnp.bin"),
+                json: false,
+            })
+        );
+        let cli = Cli::try_parse_from(["bless", "receipt", "step.capnp.bin", "--json"]).unwrap();
+        assert_eq!(
+            cli.query,
+            Some(QueryCommand::Receipt {
+                path: PathBuf::from("step.capnp.bin"),
+                json: true,
+            })
+        );
+    }
+
+    #[test]
+    fn parse_dir_before_and_after_subcommand() {
+        let cli = Cli::try_parse_from(["bless", "--dir", "logs/bless", "ls"]).unwrap();
+        assert_eq!(cli.dir, Some(PathBuf::from("logs/bless")));
+        assert_eq!(cli.query, Some(QueryCommand::Ls));
+
+        let cli = Cli::try_parse_from(["bless", "ls", "--dir", "logs/bless"]).unwrap();
+        assert_eq!(cli.dir, Some(PathBuf::from("logs/bless")));
+        assert_eq!(cli.query, Some(QueryCommand::Ls));
     }
 
     #[cfg(feature = "mongodb")]

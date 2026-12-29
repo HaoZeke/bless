@@ -21,34 +21,52 @@ pub(crate) struct LocalRunFile {
 }
 
 pub(crate) async fn run(query: &QueryCommand, cli: &Cli) -> Result<(), BlessError> {
+    if let QueryCommand::Receipt { path, json } = query {
+        #[cfg(feature = "mongodb")]
+        if cli.use_mongodb {
+            return Err(BlessError::Config(
+                "--use-mongodb cannot be combined with `receipt`".into(),
+            ));
+        }
+        let receipt = crate::receipt::read_receipt_file(path)?;
+        if *json {
+            print!("{}", crate::receipt::format_receipt_json(&receipt)?);
+        } else {
+            print!("{}", crate::receipt::format_receipt_tsv(&receipt));
+        }
+        return Ok(());
+    }
+
     #[cfg(feature = "mongodb")]
     if cli.use_mongodb {
         return run_mongo(query, cli).await;
     }
-    #[cfg(not(feature = "mongodb"))]
-    let _ = cli;
-    let dir = std::env::current_dir()?;
-    run_local(query, &dir)
+    let cwd = std::env::current_dir()?;
+    let src_dir = cli.dir.as_deref().unwrap_or(&cwd);
+    run_local(query, src_dir, &cwd)
 }
 
-fn run_local(query: &QueryCommand, dir: &Path) -> Result<(), BlessError> {
+fn run_local(query: &QueryCommand, src_dir: &Path, dest_dir: &Path) -> Result<(), BlessError> {
     match query {
         QueryCommand::Ls => {
-            let runs = list_local(dir)?;
+            let runs = list_local(src_dir)?;
             print!("{}", format_local_ls(&runs));
             Ok(())
         }
         QueryCommand::Show { id } => {
-            let runs = list_local(dir)?;
+            let runs = list_local(src_dir)?;
             let matched = resolve_id(&runs, id)?;
             print!("{}", format_local_show(&matched));
             Ok(())
         }
         QueryCommand::Fetch { id, output } => {
-            let runs = list_local(dir)?;
+            let runs = list_local(src_dir)?;
             let matched = resolve_id(&runs, id)?;
-            fetch_local(dir, &matched, output.as_deref())
+            fetch_local_to(src_dir, dest_dir, &matched, output.as_deref())
         }
+        QueryCommand::Receipt { .. } => Err(BlessError::Config(
+            "receipt query must be handled before local directory dispatch".into(),
+        )),
     }
 }
 
@@ -186,6 +204,9 @@ async fn run_mongo(query: &QueryCommand, cli: &Cli) -> Result<(), BlessError> {
             let docs = unique_mongo_docs(docs, id)?;
             fetch_mongo(&storage, &docs, output.as_deref()).await
         }
+        QueryCommand::Receipt { .. } => Err(BlessError::Config(
+            "--use-mongodb cannot be combined with `receipt`".into(),
+        )),
     }
 }
 
@@ -360,8 +381,18 @@ pub(crate) fn format_local_show(runs: &[&LocalRunFile]) -> String {
     out
 }
 
+#[cfg(test)]
 fn fetch_local(
     dir: &Path,
+    matched: &[&LocalRunFile],
+    output: Option<&str>,
+) -> Result<(), BlessError> {
+    fetch_local_to(dir, dir, matched, output)
+}
+
+fn fetch_local_to(
+    src_dir: &Path,
+    dest_dir: &Path,
     matched: &[&LocalRunFile],
     output: Option<&str>,
 ) -> Result<(), BlessError> {
@@ -374,7 +405,7 @@ fn fetch_local(
             if matched.len() > 1 {
                 return Err(split_single_dest_error(uuid));
             }
-            let src = dir.join(&matched[0].filename);
+            let src = src_dir.join(&matched[0].filename);
             let mut stdout = io::stdout();
             let mut file = crate::safe_fs::open_read_nofollow(&src)?;
             io::copy(&mut file, &mut stdout)?;
@@ -384,21 +415,21 @@ fn fetch_local(
             if matched.len() > 1 {
                 return Err(split_single_dest_error(uuid));
             }
-            let dest = dest_path(dir, path);
-            crate::safe_fs::copy_to_new_file(&dir.join(&matched[0].filename), &dest)?;
+            let dest = dest_path(dest_dir, path);
+            crate::safe_fs::copy_to_new_file(&src_dir.join(&matched[0].filename), &dest)?;
         }
         None if matched.len() > 1 => {
             for run in matched {
                 let stream = run.stream.as_deref().ok_or_else(|| {
                     BlessError::Config(format!("split run {uuid} has a file without a stream name"))
                 })?;
-                let dest = dir.join(format!("{uuid}_{stream}.log.gz"));
-                crate::safe_fs::copy_to_new_file(&dir.join(&run.filename), &dest)?;
+                let dest = dest_dir.join(format!("{uuid}_{stream}.log.gz"));
+                crate::safe_fs::copy_to_new_file(&src_dir.join(&run.filename), &dest)?;
             }
         }
         None => {
-            let dest = dir.join(format!("{uuid}.log.gz"));
-            crate::safe_fs::copy_to_new_file(&dir.join(&matched[0].filename), &dest)?;
+            let dest = dest_dir.join(format!("{uuid}.log.gz"));
+            crate::safe_fs::copy_to_new_file(&src_dir.join(&matched[0].filename), &dest)?;
         }
     }
     Ok(())
