@@ -2,6 +2,19 @@
 All notable changes to this project will be documented in this file. See [conventional commits](https://www.conventionalcommits.org/) for commit guidelines.
 
 - - -
+## v0.5.0 - 2026-12-29
+#### Enhancements
+- Cap'n Proto-first `--receipt PATH` writing atomic, symlink-safe binary `RunReceipt` (`schema/bless_receipt.capnp`, `@0xc44a417484848b35;`) with run UUID, monotonic duration, exit code, terminating signal, Unix `getrusage(RUSAGE_CHILDREN)` peak RSS (`max_rss_kib`), hostname, `SLURM_*` allocation metadata, streaming FIPS 180-4 SHA-256 digests of finalized gzip logs, and scrubbed/redacted variable names
+- `bless receipt PATH [--json]` subcommand decoding binary receipts under strict `CAPNP-01` bounds (64 KiB cap, traversal/nesting limits, trailing-byte rejection, zero binary-to-JSON fallback) with opt-in JSON inspection projection
+- Global `--dir DIR` targeting default `{label}_{uuid}.log.gz` output and `ls`/`show`/`fetch` queries
+- `--scrub-env VAR` (strip from child env alongside `MONGODB_URI`) and `--redact-env VAR` (keep in child env, redact values as `[REDACTED]` in logs and receipts)
+- Graceful Slurm `SIGTERM` (and `SIGINT`) forwarding to child process groups with configurable `--term-grace-secs` (default 10s), pipe drain, gzip finalization, and receipt write
+#### CI
+- Install `capnproto` in default Linux and macOS CI checks for unconditional `schema/bless_receipt.capnp` compilation
+#### Documentation
+- Document `schema/bless_receipt.capnp`, `--receipt`, `bless receipt`, `--dir`, `--scrub-env`, `--redact-env`, and `--term-grace-secs`
+
+- - -
 ## v0.4.3 - 2026-12-19
 #### Security
 - Harden filesystem writes, symlink guards, UTF-8 parsing, and child process environment isolation.

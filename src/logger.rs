@@ -2,6 +2,7 @@ use crate::cli::OutputFormat;
 use crate::error::BlessError;
 use crate::storage_backends::gzip::GzipLogWrapper;
 use log::Log;
+use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
@@ -12,6 +13,7 @@ pub struct LoggerConfig<'a> {
     pub format: &'a OutputFormat,
     pub output: Option<&'a str>,
     pub split: bool,
+    pub dir: Option<&'a Path>,
 }
 
 pub struct LoggerHandles {
@@ -23,8 +25,7 @@ pub struct LoggerHandles {
 /// One gzip file the logger opened.
 ///
 /// Combined logs have `stream == None`. `--split` sets `stream` to
-/// `"stdout"` or `"stderr"` so Mongo persist can tag each document.
-#[cfg_attr(not(feature = "mongodb"), allow(dead_code))]
+/// `"stdout"` or `"stderr"` so Mongo persist and receipts can tag each file.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GzipFile {
     pub path: PathBuf,
@@ -46,7 +47,6 @@ impl LoggerHandles {
     }
 
     /// Gzip paths this logger created. Empty for `-o -`.
-    #[cfg_attr(not(feature = "mongodb"), allow(dead_code))]
     pub fn gzip_files(&self) -> Vec<GzipFile> {
         let mut files = Vec::new();
         if let Some(ref logger) = self.gzip_logger {
@@ -126,11 +126,10 @@ pub(crate) fn is_stderr_split_level(level: log::Level) -> bool {
     matches!(level, log::Level::Warn | log::Level::Error)
 }
 
-fn resolve_output_path(config: &LoggerConfig) -> Option<String> {
-    match config.output {
-        Some("-") => None,
-        Some(path) => Some(path.to_string()),
-        None => Some(format!("{}_{}.log.gz", config.label, config.uuid)),
+fn join_default_dir(dir: Option<&Path>, filename: String) -> PathBuf {
+    match dir {
+        Some(base) => base.join(filename),
+        None => PathBuf::from(filename),
     }
 }
 
@@ -138,18 +137,29 @@ fn resolve_output_path(config: &LoggerConfig) -> Option<String> {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum LogTargets {
     StdoutOnly,
-    SingleFile(String),
-    Split { stdout: String, stderr: String },
+    SingleFile(PathBuf),
+    Split { stdout: PathBuf, stderr: PathBuf },
 }
 
 pub(crate) fn resolve_log_targets(config: &LoggerConfig) -> LogTargets {
-    match resolve_output_path(config) {
-        None => LogTargets::StdoutOnly,
+    match config.output {
+        Some("-") => LogTargets::StdoutOnly,
         Some(path) if config.split => LogTargets::Split {
-            stdout: split_stream_path(&path, "stdout"),
-            stderr: split_stream_path(&path, "stderr"),
+            stdout: PathBuf::from(split_stream_path(path, "stdout")),
+            stderr: PathBuf::from(split_stream_path(path, "stderr")),
         },
-        Some(path) => LogTargets::SingleFile(path),
+        Some(path) => LogTargets::SingleFile(PathBuf::from(path)),
+        None => {
+            let base = format!("{}_{}.log.gz", config.label, config.uuid);
+            if config.split {
+                LogTargets::Split {
+                    stdout: join_default_dir(config.dir, split_stream_path(&base, "stdout")),
+                    stderr: join_default_dir(config.dir, split_stream_path(&base, "stderr")),
+                }
+            } else {
+                LogTargets::SingleFile(join_default_dir(config.dir, base))
+            }
+        }
     }
 }
 
@@ -173,27 +183,29 @@ fn validate_log_name(name: &str) -> Result<(), BlessError> {
     Ok(())
 }
 
-fn validate_default_targets(targets: &LogTargets) -> Result<(), BlessError> {
-    match targets {
-        LogTargets::StdoutOnly => Ok(()),
-        LogTargets::SingleFile(path) => validate_log_name(path),
-        LogTargets::Split { stdout, stderr } => {
-            validate_log_name(stdout)?;
-            validate_log_name(stderr)
-        }
+fn validate_default_label_names(config: &LoggerConfig) -> Result<(), BlessError> {
+    let base = format!("{}_{}.log.gz", config.label, config.uuid);
+    if config.split {
+        validate_log_name(&split_stream_path(&base, "stdout"))?;
+        validate_log_name(&split_stream_path(&base, "stderr"))
+    } else {
+        validate_log_name(&base)
     }
 }
 
 /// Open gzip wrappers for the resolved targets. Creates no files for `-o -`.
 ///
-/// Default names (`--label` / uuid, no explicit `-o`) must stay in the
-/// working directory. Explicit `-o` paths are created exclusively and do not
-/// follow a trailing symlink.
+/// Default names (`--label` / uuid, no explicit `-o`) must stay inside the
+/// target directory (`--dir` or the working directory). Explicit `-o` paths
+/// are created exclusively and do not follow a trailing symlink.
 pub(crate) fn open_gzip_handles(config: &LoggerConfig) -> Result<LoggerHandles, BlessError> {
-    let targets = resolve_log_targets(config);
     if config.output.is_none() {
-        validate_default_targets(&targets)?;
+        validate_default_label_names(config)?;
+        if let Some(dir) = config.dir {
+            fs::create_dir_all(dir)?;
+        }
     }
+    let targets = resolve_log_targets(config);
     let mut handles = LoggerHandles {
         gzip_logger: None,
         stdout_gzip: None,
@@ -333,6 +345,7 @@ mod tests {
             format,
             output,
             split,
+            dir: None,
         }
     }
 
@@ -414,14 +427,14 @@ mod tests {
             }
             LogTargets::SingleFile(path) => {
                 assert_eq!(files.len(), 1);
-                assert_eq!(files[0].path, Path::new(path));
+                assert_eq!(files[0].path, *path);
                 assert_eq!(files[0].stream, None);
             }
             LogTargets::Split { stdout, stderr } => {
                 assert_eq!(files.len(), 2);
-                assert_eq!(files[0].path, Path::new(stdout));
+                assert_eq!(files[0].path, *stdout);
                 assert_eq!(files[0].stream, Some("stdout"));
-                assert_eq!(files[1].path, Path::new(stderr));
+                assert_eq!(files[1].path, *stderr);
                 assert_eq!(files[1].stream, Some("stderr"));
             }
         }
@@ -457,8 +470,28 @@ mod tests {
         let cfg = config(None, false, &format, "abcd");
         assert_eq!(
             resolve_log_targets(&cfg),
-            LogTargets::SingleFile("lab_abcd.log.gz".into())
+            LogTargets::SingleFile(PathBuf::from("lab_abcd.log.gz"))
         );
+    }
+
+    #[test]
+    fn dir_option_places_default_logs_inside_dir_and_creates_it() {
+        let root = tempfile::tempdir().unwrap();
+        let log_dir = root.path().join("nested").join("bless");
+        let format = fmt();
+        let cfg = LoggerConfig {
+            label: "step1",
+            uuid: "abcd",
+            no_timestamp: true,
+            format: &format,
+            output: None,
+            split: true,
+            dir: Some(&log_dir),
+        };
+        let handles = open_gzip_handles(&cfg).unwrap();
+        assert!(log_dir.join("step1_abcd_stdout.log.gz").exists());
+        assert!(log_dir.join("step1_abcd_stderr.log.gz").exists());
+        handles.finish_all().unwrap();
     }
 
     #[test]
@@ -514,11 +547,15 @@ mod tests {
         match resolve_log_targets(&cfg) {
             LogTargets::Split { stdout, stderr } => {
                 assert_ne!(stdout, stderr);
-                assert!(stdout.ends_with("build_log_stdout.log.gz"));
-                assert!(stderr.ends_with("build_log_stderr.log.gz"));
+                assert!(stdout
+                    .to_string_lossy()
+                    .ends_with("build_log_stdout.log.gz"));
+                assert!(stderr
+                    .to_string_lossy()
+                    .ends_with("build_log_stderr.log.gz"));
                 let handles = open_gzip_handles(&cfg).unwrap();
-                assert!(Path::new(&stdout).exists());
-                assert!(Path::new(&stderr).exists());
+                assert!(stdout.exists());
+                assert!(stderr.exists());
                 assert!(!base.exists());
                 handles.finish_all().unwrap();
             }
@@ -533,8 +570,8 @@ mod tests {
         assert_eq!(
             resolve_log_targets(&cfg),
             LogTargets::Split {
-                stdout: "lab_abcd_stdout.log.gz".into(),
-                stderr: "lab_abcd_stderr.log.gz".into(),
+                stdout: PathBuf::from("lab_abcd_stdout.log.gz"),
+                stderr: PathBuf::from("lab_abcd_stderr.log.gz"),
             }
         );
     }
@@ -574,7 +611,7 @@ mod tests {
         }
     }
 
-    fn assert_rejected_default_label(label: &str, split: bool) {
+    fn assert_rejected_default_label(label: &str, split: bool, dir: Option<&Path>) {
         let uuid = uuid::Uuid::new_v4().to_string();
         let format = fmt();
         let cfg = LoggerConfig {
@@ -584,22 +621,16 @@ mod tests {
             format: &format,
             output: None,
             split,
+            dir,
         };
         let paths = match resolve_log_targets(&cfg) {
             LogTargets::StdoutOnly => Vec::new(),
             LogTargets::SingleFile(path) => vec![path],
             LogTargets::Split { stdout, stderr } => vec![stdout, stderr],
         };
-        let _guards: Vec<_> = paths
-            .iter()
-            .map(|p| RemoveFile(Path::new(p).to_path_buf()))
-            .collect();
+        let _guards: Vec<_> = paths.iter().map(|p| RemoveFile(p.clone())).collect();
         let result = open_gzip_handles(&cfg);
-        let created: Vec<_> = paths
-            .iter()
-            .filter(|p| Path::new(p).exists())
-            .cloned()
-            .collect();
+        let created: Vec<_> = paths.iter().filter(|p| p.exists()).cloned().collect();
         assert!(
             result.is_err(),
             "label {label:?} split={split} must be rejected"
@@ -618,11 +649,13 @@ mod tests {
 
     #[test]
     fn default_label_path_escape_is_rejected() {
-        assert_rejected_default_label("../bless-label-escape", false);
-        assert_rejected_default_label("../bless-label-escape", true);
+        let tmp = tempfile::tempdir().unwrap();
+        assert_rejected_default_label("../bless-label-escape", false, None);
+        assert_rejected_default_label("../bless-label-escape", true, None);
+        assert_rejected_default_label("../bless-label-escape", false, Some(tmp.path()));
         let abs = format!("/tmp/bless-label-abs-{}", uuid::Uuid::new_v4());
-        assert_rejected_default_label(&abs, false);
-        assert_rejected_default_label("a\\b", false);
-        assert_rejected_default_label("a\nb", false);
+        assert_rejected_default_label(&abs, false, None);
+        assert_rejected_default_label("a\\b", false, None);
+        assert_rejected_default_label("a\nb", false, None);
     }
 }
