@@ -2,7 +2,7 @@
 <html lang="en" data-accent-color="teal" data-content_root="../">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Cap’n Proto Schema - bless 0.4.3 documentation</title><link rel="index" title="Index" href="../genindex.html" /><link rel="search" title="Search" href="../search.html" /><link rel="next" title="Contributing" href="../contributing/index.html" /><link rel="prev" title="Log Format" href="log-format.html" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Cap’n Proto Schema - bless 0.5.0 documentation</title><link rel="index" title="Index" href="../genindex.html" /><link rel="search" title="Search" href="../search.html" /><link rel="next" title="Contributing" href="../contributing/index.html" /><link rel="prev" title="Log Format" href="log-format.html" />
       <link rel="canonical" href="https://bless.rgoswami.me/reference/capnp-schema.html" /><script>
     function setColorMode(t){let e=document.documentElement;e.setAttribute("data-color-mode",t);let a=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches,s=t;"auto"===t&&(s=a?"dark":"light"),"light"===s?(e.classList.remove("dark"),e.classList.add("light")):(e.classList.remove("light"),e.classList.add("dark"))}
     setColorMode(localStorage._theme||"auto");
@@ -136,7 +136,14 @@ data-aria-dark="Switch to auto color mode">
     </button>
     <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
 <li><a class="reference internal" href="#overview">Overview</a></li>
-<li><a class="reference internal" href="#structs">Structs</a><ul>
+<li><a class="reference internal" href="#runreceipt-schema-schema-bless-receipt-capnp">RunReceipt schema (<code class="docutils literal notranslate"><span class="pre">schema/bless_receipt.capnp</span></code>)</a><ul>
+<li><a class="reference internal" href="#streamkind-enum">StreamKind (enum)</a></li>
+<li><a class="reference internal" href="#logartifact">LogArtifact</a></li>
+<li><a class="reference internal" href="#slurmmeta">SlurmMeta</a></li>
+<li><a class="reference internal" href="#runreceipt">RunReceipt</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#serve-mode-rpc-schema-schema-bless-log-capnp">Serve mode RPC schema (<code class="docutils literal notranslate"><span class="pre">schema/bless_log.capnp</span></code>)</a><ul>
 <li><a class="reference internal" href="#logline">LogLine</a></li>
 <li><a class="reference internal" href="#level-enum">Level (enum)</a></li>
 <li><a class="reference internal" href="#sessionmeta">SessionMeta</a></li>
@@ -248,12 +255,235 @@ data-aria-dark="Switch to auto color mode">
 </div></blockquote>
 <section id="overview">
 <h2>Overview<a class="headerlink" href="#overview" title="Link to this heading">¶</a></h2>
-<p>The serve mode RPC protocol is defined in <code class="docutils literal notranslate"><span class="pre">schema/bless_log.capnp</span></code>. It uses the
-capability pattern: clients open a session and receive a <code class="docutils literal notranslate"><span class="pre">LogSink</span></code> capability
-scoped to that session.</p>
+<p><code class="docutils literal notranslate"><span class="pre">bless</span></code> owns two Cap’n Proto schemas:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">schema/bless_receipt.capnp</span></code> (unconditional) – canonical binary
+<code class="docutils literal notranslate"><span class="pre">RunReceipt</span></code> written by <code class="docutils literal notranslate"><span class="pre">--receipt</span> <span class="pre">PATH</span></code> and decoded by
+<code class="docutils literal notranslate"><span class="pre">bless</span> <span class="pre">receipt</span> <span class="pre">PATH</span></code>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">schema/bless_log.capnp</span></code> (<code class="docutils literal notranslate"><span class="pre">--features</span> <span class="pre">serve</span></code>) – serve mode RPC
+protocol using the capability pattern: clients open a session and
+receive a <code class="docutils literal notranslate"><span class="pre">LogSink</span></code> capability scoped to that session.</p></li>
+</ul>
 </section>
-<section id="structs">
-<h2>Structs<a class="headerlink" href="#structs" title="Link to this heading">¶</a></h2>
+<section id="runreceipt-schema-schema-bless-receipt-capnp">
+<h2>RunReceipt schema (<code class="docutils literal notranslate"><span class="pre">schema/bless_receipt.capnp</span></code>)<a class="headerlink" href="#runreceipt-schema-schema-bless-receipt-capnp" title="Link to this heading">¶</a></h2>
+<p>File ID: <code class="docutils literal notranslate"><span class="pre">&#64;0xc44a417484848b35;</span></code> (<code class="docutils literal notranslate"><span class="pre">receiptSchemaVersion</span> <span class="pre">=</span> <span class="pre">1</span></code>).</p>
+<p>Every reader enforces a 64 KiB frame ceiling, explicit Cap’n Proto
+traversal (<code class="docutils literal notranslate"><span class="pre">4096</span></code> words) and nesting (<code class="docutils literal notranslate"><span class="pre">8</span></code>) limits, zero trailing bytes,
+non-unset <code class="docutils literal notranslate"><span class="pre">StreamKind</span></code>, 32-byte FIPS 180-4 SHA-256 digests, and zero
+binary-to-JSON fallback.</p>
+<section id="streamkind-enum">
+<h3>StreamKind (enum)<a class="headerlink" href="#streamkind-enum" title="Link to this heading">¶</a></h3>
+<div class="table-wrapper docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Value</p></th>
+<th class="head"><p>Name</p></th>
+<th class="head"><p>Notes</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>0</p></td>
+<td><p>unset</p></td>
+<td><p>Reserved zero value; rejected by readers</p></td>
+</tr>
+<tr class="row-odd"><td><p>1</p></td>
+<td><p>combined</p></td>
+<td><p>Single combined gzip log</p></td>
+</tr>
+<tr class="row-even"><td><p>2</p></td>
+<td><p>stdout</p></td>
+<td><p>Split stdout gzip log</p></td>
+</tr>
+<tr class="row-odd"><td><p>3</p></td>
+<td><p>stderr</p></td>
+<td><p>Split stderr gzip log</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="logartifact">
+<h3>LogArtifact<a class="headerlink" href="#logartifact" title="Link to this heading">¶</a></h3>
+<div class="table-wrapper docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Field</p></th>
+<th class="head"><p>Type</p></th>
+<th class="head"><p>Description</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>stream</p></td>
+<td><p>StreamKind</p></td>
+<td><p>Stream kind (<code class="docutils literal notranslate"><span class="pre">combined</span></code>, <code class="docutils literal notranslate"><span class="pre">stdout</span></code>, <code class="docutils literal notranslate"><span class="pre">stderr</span></code>)</p></td>
+</tr>
+<tr class="row-odd"><td><p>path</p></td>
+<td><p>Text</p></td>
+<td><p>Finalized gzip file path</p></td>
+</tr>
+<tr class="row-even"><td><p>sizeBytes</p></td>
+<td><p>UInt64</p></td>
+<td><p>Finalized gzip file size in bytes</p></td>
+</tr>
+<tr class="row-odd"><td><p>sha256</p></td>
+<td><p>Data</p></td>
+<td><p>Raw 32-byte FIPS 180-4 SHA-256 digest</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="slurmmeta">
+<h3>SlurmMeta<a class="headerlink" href="#slurmmeta" title="Link to this heading">¶</a></h3>
+<p>Present when at least one <code class="docutils literal notranslate"><span class="pre">SLURM_*</span></code> variable is set in the environment.</p>
+<div class="table-wrapper docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Field</p></th>
+<th class="head"><p>Type</p></th>
+<th class="head"><p>Source environment variable</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>jobId</p></td>
+<td><p>Text</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">SLURM_JOB_ID</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>arrayJobId</p></td>
+<td><p>Text</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">SLURM_ARRAY_JOB_ID</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p>arrayTaskId</p></td>
+<td><p>Text</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">SLURM_ARRAY_TASK_ID</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>stepId</p></td>
+<td><p>Text</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">SLURM_STEP_ID</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p>jobName</p></td>
+<td><p>Text</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">SLURM_JOB_NAME</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>partition</p></td>
+<td><p>Text</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">SLURM_JOB_PARTITION</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p>nodelist</p></td>
+<td><p>Text</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">SLURM_JOB_NODELIST</span></code> / <code class="docutils literal notranslate"><span class="pre">SLURM_NODELIST</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>cpusPerTask</p></td>
+<td><p>Text</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">SLURM_CPUS_PER_TASK</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p>memPerNode</p></td>
+<td><p>Text</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">SLURM_MEM_PER_NODE</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>clusterName</p></td>
+<td><p>Text</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">SLURM_CLUSTER_NAME</span></code></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="runreceipt">
+<h3>RunReceipt<a class="headerlink" href="#runreceipt" title="Link to this heading">¶</a></h3>
+<div class="table-wrapper docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Field</p></th>
+<th class="head"><p>Type</p></th>
+<th class="head"><p>Description</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>schemaVersion</p></td>
+<td><p>UInt32</p></td>
+<td><p>Must equal <code class="docutils literal notranslate"><span class="pre">1</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>runUuid</p></td>
+<td><p>Text</p></td>
+<td><p>Run UUID</p></td>
+</tr>
+<tr class="row-even"><td><p>label</p></td>
+<td><p>Text</p></td>
+<td><p>Run label</p></td>
+</tr>
+<tr class="row-odd"><td><p>command</p></td>
+<td><p>Text</p></td>
+<td><p>Command executable (redacted if matching secrets)</p></td>
+</tr>
+<tr class="row-even"><td><p>args</p></td>
+<td><p>List(Text)</p></td>
+<td><p>Command arguments (redacted if matching secrets)</p></td>
+</tr>
+<tr class="row-odd"><td><p>hostname</p></td>
+<td><p>Text</p></td>
+<td><p>Execution hostname</p></td>
+</tr>
+<tr class="row-even"><td><p>startedAt</p></td>
+<td><p>Text</p></td>
+<td><p>RFC3339 start timestamp</p></td>
+</tr>
+<tr class="row-odd"><td><p>finishedAt</p></td>
+<td><p>Text</p></td>
+<td><p>RFC3339 finish timestamp</p></td>
+</tr>
+<tr class="row-even"><td><p>durationMs</p></td>
+<td><p>UInt64</p></td>
+<td><p>Monotonic elapsed duration in milliseconds</p></td>
+</tr>
+<tr class="row-odd"><td><p>exitCode</p></td>
+<td><p>UInt8</p></td>
+<td><p>Passed-through exit code (<code class="docutils literal notranslate"><span class="pre">128</span> <span class="pre">+</span> <span class="pre">sig</span></code> on signal)</p></td>
+</tr>
+<tr class="row-even"><td><p>hasSignal</p></td>
+<td><p>Bool</p></td>
+<td><p>True when terminated by a POSIX signal</p></td>
+</tr>
+<tr class="row-odd"><td><p>signal</p></td>
+<td><p>UInt32</p></td>
+<td><p>Terminating POSIX signal number (0 if unset)</p></td>
+</tr>
+<tr class="row-even"><td><p>hasMaxRssKib</p></td>
+<td><p>Bool</p></td>
+<td><p>True when <code class="docutils literal notranslate"><span class="pre">getrusage(RUSAGE_CHILDREN)</span></code> succeeded</p></td>
+</tr>
+<tr class="row-odd"><td><p>maxRssKib</p></td>
+<td><p>UInt64</p></td>
+<td><p>Peak child resident set size in KiB</p></td>
+</tr>
+<tr class="row-even"><td><p>signaledByBless</p></td>
+<td><p>Bool</p></td>
+<td><p>True when <code class="docutils literal notranslate"><span class="pre">bless</span></code> forwarded SIGINT or SIGTERM</p></td>
+</tr>
+<tr class="row-odd"><td><p>slurm</p></td>
+<td><p>SlurmMeta</p></td>
+<td><p>Optional Slurm allocation metadata</p></td>
+</tr>
+<tr class="row-even"><td><p>logs</p></td>
+<td><p>List(LogArtifact)</p></td>
+<td><p>Finalized gzip artifacts with SHA-256 digests</p></td>
+</tr>
+<tr class="row-odd"><td><p>scrubbedEnv</p></td>
+<td><p>List(Text)</p></td>
+<td><p>Variable names removed from child environment</p></td>
+</tr>
+<tr class="row-even"><td><p>redactedEnv</p></td>
+<td><p>List(Text)</p></td>
+<td><p>Variable names redacted from captured output</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+</section>
+<section id="serve-mode-rpc-schema-schema-bless-log-capnp">
+<h2>Serve mode RPC schema (<code class="docutils literal notranslate"><span class="pre">schema/bless_log.capnp</span></code>)<a class="headerlink" href="#serve-mode-rpc-schema-schema-bless-log-capnp" title="Link to this heading">¶</a></h2>
 <section id="logline">
 <h3>LogLine<a class="headerlink" href="#logline" title="Link to this heading">¶</a></h3>
 <p>A single log line with timestamp, level, and message.</p>
@@ -514,7 +744,7 @@ scoped to that session.</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=5bfaad31"></script>
+      <script src="../_static/documentation_options.js?v=1dd76d02"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/shibuya.js?v=cac61aee"></script></body>

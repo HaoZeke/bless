@@ -8,12 +8,140 @@ Cap'n Proto Schema
 Overview
 --------
 
-The serve mode RPC protocol is defined in ``schema/bless_log.capnp``. It uses the
-capability pattern: clients open a session and receive a ``LogSink`` capability
-scoped to that session.
+``bless`` owns two Cap'n Proto schemas:
 
-Structs
--------
+- ``schema/bless_receipt.capnp`` (unconditional) -- canonical binary
+  ``RunReceipt`` written by ``--receipt PATH`` and decoded by
+  ``bless receipt PATH``.
+
+- ``schema/bless_log.capnp`` (``--features serve``) -- serve mode RPC
+  protocol using the capability pattern: clients open a session and
+  receive a ``LogSink`` capability scoped to that session.
+
+RunReceipt schema (``schema/bless_receipt.capnp``)
+--------------------------------------------------
+
+File ID: ``@0xc44a417484848b35;`` (``receiptSchemaVersion = 1``).
+
+Every reader enforces a 64 KiB frame ceiling, explicit Cap'n Proto
+traversal (``4096`` words) and nesting (``8``) limits, zero trailing bytes,
+non-unset ``StreamKind``, 32-byte FIPS 180-4 SHA-256 digests, and zero
+binary-to-JSON fallback.
+
+StreamKind (enum)
+~~~~~~~~~~~~~~~~~
+
+.. table::
+
+    +-------+----------+------------------------------------------+
+    | Value | Name     | Notes                                    |
+    +=======+==========+==========================================+
+    |     0 | unset    | Reserved zero value; rejected by readers |
+    +-------+----------+------------------------------------------+
+    |     1 | combined | Single combined gzip log                 |
+    +-------+----------+------------------------------------------+
+    |     2 | stdout   | Split stdout gzip log                    |
+    +-------+----------+------------------------------------------+
+    |     3 | stderr   | Split stderr gzip log                    |
+    +-------+----------+------------------------------------------+
+
+LogArtifact
+~~~~~~~~~~~
+
+.. table::
+
+    +-----------+------------+----------------------------------------------------+
+    | Field     | Type       | Description                                        |
+    +===========+============+====================================================+
+    | stream    | StreamKind | Stream kind (``combined``, ``stdout``, ``stderr``) |
+    +-----------+------------+----------------------------------------------------+
+    | path      | Text       | Finalized gzip file path                           |
+    +-----------+------------+----------------------------------------------------+
+    | sizeBytes | UInt64     | Finalized gzip file size in bytes                  |
+    +-----------+------------+----------------------------------------------------+
+    | sha256    | Data       | Raw 32-byte FIPS 180-4 SHA-256 digest              |
+    +-----------+------------+----------------------------------------------------+
+
+SlurmMeta
+~~~~~~~~~
+
+Present when at least one ``SLURM_*`` variable is set in the environment.
+
+.. table::
+
+    +-------------+------+---------------------------------------------+
+    | Field       | Type | Source environment variable                 |
+    +=============+======+=============================================+
+    | jobId       | Text | ``SLURM_JOB_ID``                            |
+    +-------------+------+---------------------------------------------+
+    | arrayJobId  | Text | ``SLURM_ARRAY_JOB_ID``                      |
+    +-------------+------+---------------------------------------------+
+    | arrayTaskId | Text | ``SLURM_ARRAY_TASK_ID``                     |
+    +-------------+------+---------------------------------------------+
+    | stepId      | Text | ``SLURM_STEP_ID``                           |
+    +-------------+------+---------------------------------------------+
+    | jobName     | Text | ``SLURM_JOB_NAME``                          |
+    +-------------+------+---------------------------------------------+
+    | partition   | Text | ``SLURM_JOB_PARTITION``                     |
+    +-------------+------+---------------------------------------------+
+    | nodelist    | Text | ``SLURM_JOB_NODELIST`` / ``SLURM_NODELIST`` |
+    +-------------+------+---------------------------------------------+
+    | cpusPerTask | Text | ``SLURM_CPUS_PER_TASK``                     |
+    +-------------+------+---------------------------------------------+
+    | memPerNode  | Text | ``SLURM_MEM_PER_NODE``                      |
+    +-------------+------+---------------------------------------------+
+    | clusterName | Text | ``SLURM_CLUSTER_NAME``                      |
+    +-------------+------+---------------------------------------------+
+
+RunReceipt
+~~~~~~~~~~
+
+.. table::
+
+    +-----------------+-------------------+----------------------------------------------------+
+    | Field           | Type              | Description                                        |
+    +=================+===================+====================================================+
+    | schemaVersion   | UInt32            | Must equal ``1``                                   |
+    +-----------------+-------------------+----------------------------------------------------+
+    | runUuid         | Text              | Run UUID                                           |
+    +-----------------+-------------------+----------------------------------------------------+
+    | label           | Text              | Run label                                          |
+    +-----------------+-------------------+----------------------------------------------------+
+    | command         | Text              | Command executable (redacted if matching secrets)  |
+    +-----------------+-------------------+----------------------------------------------------+
+    | args            | List(Text)        | Command arguments (redacted if matching secrets)   |
+    +-----------------+-------------------+----------------------------------------------------+
+    | hostname        | Text              | Execution hostname                                 |
+    +-----------------+-------------------+----------------------------------------------------+
+    | startedAt       | Text              | RFC3339 start timestamp                            |
+    +-----------------+-------------------+----------------------------------------------------+
+    | finishedAt      | Text              | RFC3339 finish timestamp                           |
+    +-----------------+-------------------+----------------------------------------------------+
+    | durationMs      | UInt64            | Monotonic elapsed duration in milliseconds         |
+    +-----------------+-------------------+----------------------------------------------------+
+    | exitCode        | UInt8             | Passed-through exit code (``128 + sig`` on signal) |
+    +-----------------+-------------------+----------------------------------------------------+
+    | hasSignal       | Bool              | True when terminated by a POSIX signal             |
+    +-----------------+-------------------+----------------------------------------------------+
+    | signal          | UInt32            | Terminating POSIX signal number (0 if unset)       |
+    +-----------------+-------------------+----------------------------------------------------+
+    | hasMaxRssKib    | Bool              | True when ``getrusage(RUSAGE_CHILDREN)`` succeeded |
+    +-----------------+-------------------+----------------------------------------------------+
+    | maxRssKib       | UInt64            | Peak child resident set size in KiB                |
+    +-----------------+-------------------+----------------------------------------------------+
+    | signaledByBless | Bool              | True when ``bless`` forwarded SIGINT or SIGTERM    |
+    +-----------------+-------------------+----------------------------------------------------+
+    | slurm           | SlurmMeta         | Optional Slurm allocation metadata                 |
+    +-----------------+-------------------+----------------------------------------------------+
+    | logs            | List(LogArtifact) | Finalized gzip artifacts with SHA-256 digests      |
+    +-----------------+-------------------+----------------------------------------------------+
+    | scrubbedEnv     | List(Text)        | Variable names removed from child environment      |
+    +-----------------+-------------------+----------------------------------------------------+
+    | redactedEnv     | List(Text)        | Variable names redacted from captured output       |
+    +-----------------+-------------------+----------------------------------------------------+
+
+Serve mode RPC schema (``schema/bless_log.capnp``)
+--------------------------------------------------
 
 LogLine
 ~~~~~~~

@@ -2,7 +2,7 @@
 <html lang="en" data-accent-color="teal" data-content_root="../">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>CLI Reference - bless 0.4.3 documentation</title><link rel="index" title="Index" href="../genindex.html" /><link rel="search" title="Search" href="../search.html" /><link rel="next" title="Log Format" href="log-format.html" /><link rel="prev" title="Stream logs to a central server" href="../howto/serve-mode.html" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>CLI Reference - bless 0.5.0 documentation</title><link rel="index" title="Index" href="../genindex.html" /><link rel="search" title="Search" href="../search.html" /><link rel="next" title="Log Format" href="log-format.html" /><link rel="prev" title="Stream logs to a central server" href="../howto/serve-mode.html" />
       <link rel="canonical" href="https://bless.rgoswami.me/reference/cli.html" /><script>
     function setColorMode(t){let e=document.documentElement;e.setAttribute("data-color-mode",t);let a=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches,s=t;"auto"===t&&(s=a?"dark":"light"),"light"===s?(e.classList.remove("dark"),e.classList.add("light")):(e.classList.remove("light"),e.classList.add("dark"))}
     setColorMode(localStorage._theme||"auto");
@@ -138,6 +138,11 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#synopsis">Synopsis</a></li>
 <li><a class="reference internal" href="#options">Options</a><ul>
 <li><a class="reference internal" href="#label-label"><code class="docutils literal notranslate"><span class="pre">--label</span> <span class="pre">&lt;LABEL&gt;</span></code></a></li>
+<li><a class="reference internal" href="#dir-dir"><code class="docutils literal notranslate"><span class="pre">--dir</span> <span class="pre">&lt;DIR&gt;</span></code></a></li>
+<li><a class="reference internal" href="#receipt-path"><code class="docutils literal notranslate"><span class="pre">--receipt</span> <span class="pre">&lt;PATH&gt;</span></code></a></li>
+<li><a class="reference internal" href="#scrub-env-var"><code class="docutils literal notranslate"><span class="pre">--scrub-env</span> <span class="pre">&lt;VAR&gt;</span></code></a></li>
+<li><a class="reference internal" href="#redact-env-var"><code class="docutils literal notranslate"><span class="pre">--redact-env</span> <span class="pre">&lt;VAR&gt;</span></code></a></li>
+<li><a class="reference internal" href="#term-grace-secs-secs"><code class="docutils literal notranslate"><span class="pre">--term-grace-secs</span> <span class="pre">&lt;SECS&gt;</span></code></a></li>
 <li><a class="reference internal" href="#no-timestamp"><code class="docutils literal notranslate"><span class="pre">--no-timestamp</span></code></a></li>
 <li><a class="reference internal" href="#format-format"><code class="docutils literal notranslate"><span class="pre">--format</span> <span class="pre">&lt;FORMAT&gt;</span></code></a></li>
 <li><a class="reference internal" href="#o-output-path"><code class="docutils literal notranslate"><span class="pre">-o,</span> <span class="pre">--output</span> <span class="pre">&lt;PATH&gt;</span></code></a></li>
@@ -149,6 +154,7 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#ls"><code class="docutils literal notranslate"><span class="pre">ls</span></code></a></li>
 <li><a class="reference internal" href="#show-id"><code class="docutils literal notranslate"><span class="pre">show</span> <span class="pre">&lt;id&gt;</span></code></a></li>
 <li><a class="reference internal" href="#fetch-id"><code class="docutils literal notranslate"><span class="pre">fetch</span> <span class="pre">&lt;id&gt;</span></code></a></li>
+<li><a class="reference internal" href="#receipt-path-json"><code class="docutils literal notranslate"><span class="pre">receipt</span> <span class="pre">&lt;PATH&gt;</span> <span class="pre">[--json]</span></code></a></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#mongodb-options">MongoDB options</a><ul>
@@ -266,9 +272,10 @@ data-aria-dark="Switch to auto color mode">
 <h2>Synopsis<a class="headerlink" href="#synopsis" title="Link to this heading">¶</a></h2>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="n">bless</span> <span class="p">[</span><span class="n">OPTIONS</span><span class="p">]</span> <span class="o">--</span> <span class="n">COMMAND</span> <span class="p">[</span><span class="n">ARGS</span><span class="o">...</span><span class="p">]</span>
 </span><span data-line="2"><span class="n">bless</span> <span class="o">--</span><span class="n">serve</span> <span class="n">ADDR</span>
-</span><span data-line="3"><span class="n">bless</span> <span class="n">ls</span>
-</span><span data-line="4"><span class="n">bless</span> <span class="n">show</span> <span class="o">&lt;</span><span class="nb">id</span><span class="o">&gt;</span>
-</span><span data-line="5"><span class="n">bless</span> <span class="n">fetch</span> <span class="o">&lt;</span><span class="nb">id</span><span class="o">&gt;</span> <span class="p">[</span><span class="o">-</span><span class="n">o</span> <span class="n">PATH</span><span class="p">]</span>
+</span><span data-line="3"><span class="n">bless</span> <span class="p">[</span><span class="o">--</span><span class="nb">dir</span> <span class="n">DIR</span><span class="p">]</span> <span class="n">ls</span>
+</span><span data-line="4"><span class="n">bless</span> <span class="p">[</span><span class="o">--</span><span class="nb">dir</span> <span class="n">DIR</span><span class="p">]</span> <span class="n">show</span> <span class="o">&lt;</span><span class="nb">id</span><span class="o">&gt;</span>
+</span><span data-line="5"><span class="n">bless</span> <span class="p">[</span><span class="o">--</span><span class="nb">dir</span> <span class="n">DIR</span><span class="p">]</span> <span class="n">fetch</span> <span class="o">&lt;</span><span class="nb">id</span><span class="o">&gt;</span> <span class="p">[</span><span class="o">-</span><span class="n">o</span> <span class="n">PATH</span><span class="p">]</span>
+</span><span data-line="6"><span class="n">bless</span> <span class="n">receipt</span> <span class="o">&lt;</span><span class="n">PATH</span><span class="o">&gt;</span> <span class="p">[</span><span class="o">--</span><span class="n">json</span><span class="p">]</span>
 </span></pre></div>
 </div>
 </section>
@@ -278,6 +285,39 @@ data-aria-dark="Switch to auto color mode">
 <h3><code class="docutils literal notranslate"><span class="pre">--label</span> <span class="pre">&lt;LABEL&gt;</span></code><a class="headerlink" href="#label-label" title="Link to this heading">¶</a></h3>
 <p>Label for the run. Used in the output filename and MongoDB metadata.</p>
 <p>Default: <code class="docutils literal notranslate"><span class="pre">default_label</span></code></p>
+</section>
+<section id="dir-dir">
+<h3><code class="docutils literal notranslate"><span class="pre">--dir</span> <span class="pre">&lt;DIR&gt;</span></code><a class="headerlink" href="#dir-dir" title="Link to this heading">¶</a></h3>
+<p>Directory for default <code class="docutils literal notranslate"><span class="pre">{label}_{uuid}.log.gz</span></code> files when wrapping a
+command (created if missing, ignored when <code class="docutils literal notranslate"><span class="pre">-o</span></code> is set) and target
+directory for <code class="docutils literal notranslate"><span class="pre">ls</span></code>, <code class="docutils literal notranslate"><span class="pre">show</span></code>, and <code class="docutils literal notranslate"><span class="pre">fetch</span></code>.</p>
+</section>
+<section id="receipt-path">
+<h3><code class="docutils literal notranslate"><span class="pre">--receipt</span> <span class="pre">&lt;PATH&gt;</span></code><a class="headerlink" href="#receipt-path" title="Link to this heading">¶</a></h3>
+<p>Write an atomic, symlink-safe unpacked Cap’n Proto <code class="docutils literal notranslate"><span class="pre">RunReceipt</span></code>
+(<code class="docutils literal notranslate"><span class="pre">schema/bless_receipt.capnp</span></code>, typically <code class="docutils literal notranslate"><span class="pre">\*.capnp.bin</span></code>) after the
+wrapped command exits and gzip trailers are finalized. Records exit
+code, terminating signal, monotonic duration, Unix peak child RSS
+(<code class="docutils literal notranslate"><span class="pre">max_rss_kib</span></code>), hostname, <code class="docutils literal notranslate"><span class="pre">SLURM_*</span></code> allocation metadata, finalized gzip
+paths/sizes/SHA-256 digests, and scrubbed/redacted variable names.</p>
+</section>
+<section id="scrub-env-var">
+<h3><code class="docutils literal notranslate"><span class="pre">--scrub-env</span> <span class="pre">&lt;VAR&gt;</span></code><a class="headerlink" href="#scrub-env-var" title="Link to this heading">¶</a></h3>
+<p>Remove <code class="docutils literal notranslate"><span class="pre">VAR</span></code> from the wrapped child process environment (repeatable;
+<code class="docutils literal notranslate"><span class="pre">MONGODB_URI</span></code> is always scrubbed).</p>
+</section>
+<section id="redact-env-var">
+<h3><code class="docutils literal notranslate"><span class="pre">--redact-env</span> <span class="pre">&lt;VAR&gt;</span></code><a class="headerlink" href="#redact-env-var" title="Link to this heading">¶</a></h3>
+<p>Keep <code class="docutils literal notranslate"><span class="pre">VAR</span></code> in the wrapped child environment while replacing its value
+with <code class="docutils literal notranslate"><span class="pre">[REDACTED]</span></code> in captured stdout/stderr logs and receipt arguments
+(repeatable).</p>
+</section>
+<section id="term-grace-secs-secs">
+<h3><code class="docutils literal notranslate"><span class="pre">--term-grace-secs</span> <span class="pre">&lt;SECS&gt;</span></code><a class="headerlink" href="#term-grace-secs-secs" title="Link to this heading">¶</a></h3>
+<p>Seconds to wait after forwarding <code class="docutils literal notranslate"><span class="pre">SIGTERM</span></code> to the wrapped child process
+group before escalating to <code class="docutils literal notranslate"><span class="pre">SIGKILL</span></code>. Default: <code class="docutils literal notranslate"><span class="pre">10</span></code>. After child exit,
+<code class="docutils literal notranslate"><span class="pre">bless</span></code> drains remaining pipes, finalizes gzip trailers, writes any
+<code class="docutils literal notranslate"><span class="pre">--receipt</span></code>, and exits with the child status.</p>
 </section>
 <section id="no-timestamp">
 <h3><code class="docutils literal notranslate"><span class="pre">--no-timestamp</span></code><a class="headerlink" href="#no-timestamp" title="Link to this heading">¶</a></h3>
@@ -357,6 +397,13 @@ streams</p></li>
 </ul>
 <p>With <code class="docutils literal notranslate"><span class="pre">--use-mongodb</span></code>, downloads the stored <code class="docutils literal notranslate"><span class="pre">gzip_blob</span></code> or streams the
 GridFS object named by <code class="docutils literal notranslate"><span class="pre">gzip_blob_id</span></code>. Requires <code class="docutils literal notranslate"><span class="pre">MONGODB_URI</span></code>.</p>
+</section>
+<section id="receipt-path-json">
+<h3><code class="docutils literal notranslate"><span class="pre">receipt</span> <span class="pre">&lt;PATH&gt;</span> <span class="pre">[--json]</span></code><a class="headerlink" href="#receipt-path-json" title="Link to this heading">¶</a></h3>
+<p>Decode a Cap’n Proto <code class="docutils literal notranslate"><span class="pre">RunReceipt</span></code> file (<code class="docutils literal notranslate"><span class="pre">\*.capnp.bin</span></code>) under strict
+bounds (64 KiB frame ceiling, bounded traversal/nesting, zero trailing
+bytes, zero binary-to-JSON fallback) and print key/value TSV fields.
+Pass <code class="docutils literal notranslate"><span class="pre">--json</span></code> for an opt-in JSON inspection projection.</p>
 </section>
 </section>
 <section id="mongodb-options">
@@ -490,7 +537,7 @@ and prints the error to stderr.</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=5bfaad31"></script>
+      <script src="../_static/documentation_options.js?v=1dd76d02"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/shibuya.js?v=cac61aee"></script></body>

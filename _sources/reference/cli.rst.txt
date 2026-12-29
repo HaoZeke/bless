@@ -12,9 +12,10 @@ Synopsis
 
     bless [OPTIONS] -- COMMAND [ARGS...]
     bless --serve ADDR
-    bless ls
-    bless show <id>
-    bless fetch <id> [-o PATH]
+    bless [--dir DIR] ls
+    bless [--dir DIR] show <id>
+    bless [--dir DIR] fetch <id> [-o PATH]
+    bless receipt <PATH> [--json]
 
 Options
 -------
@@ -25,6 +26,44 @@ Options
 Label for the run. Used in the output filename and MongoDB metadata.
 
 Default: ``default_label``
+
+``--dir <DIR>``
+~~~~~~~~~~~~~~~
+
+Directory for default ``{label}_{uuid}.log.gz`` files when wrapping a
+command (created if missing, ignored when ``-o`` is set) and target
+directory for ``ls``, ``show``, and ``fetch``.
+
+``--receipt <PATH>``
+~~~~~~~~~~~~~~~~~~~~
+
+Write an atomic, symlink-safe unpacked Cap'n Proto ``RunReceipt``
+(``schema/bless_receipt.capnp``, typically ``\*.capnp.bin``) after the
+wrapped command exits and gzip trailers are finalized. Records exit
+code, terminating signal, monotonic duration, Unix peak child RSS
+(``max_rss_kib``), hostname, ``SLURM_*`` allocation metadata, finalized gzip
+paths/sizes/SHA-256 digests, and scrubbed/redacted variable names.
+
+``--scrub-env <VAR>``
+~~~~~~~~~~~~~~~~~~~~~
+
+Remove ``VAR`` from the wrapped child process environment (repeatable;
+``MONGODB_URI`` is always scrubbed).
+
+``--redact-env <VAR>``
+~~~~~~~~~~~~~~~~~~~~~~
+
+Keep ``VAR`` in the wrapped child environment while replacing its value
+with ``[REDACTED]`` in captured stdout/stderr logs and receipt arguments
+(repeatable).
+
+``--term-grace-secs <SECS>``
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Seconds to wait after forwarding ``SIGTERM`` to the wrapped child process
+group before escalating to ``SIGKILL``. Default: ``10``. After child exit,
+``bless`` drains remaining pipes, finalizes gzip trailers, writes any
+``--receipt``, and exits with the child status.
 
 ``--no-timestamp``
 ~~~~~~~~~~~~~~~~~~
@@ -122,6 +161,14 @@ Copy the matching gzip.
 
 With ``--use-mongodb``, downloads the stored ``gzip_blob`` or streams the
 GridFS object named by ``gzip_blob_id``. Requires ``MONGODB_URI``.
+
+``receipt <PATH> [--json]``
+~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Decode a Cap'n Proto ``RunReceipt`` file (``\*.capnp.bin``) under strict
+bounds (64 KiB frame ceiling, bounded traversal/nesting, zero trailing
+bytes, zero binary-to-JSON fallback) and print key/value TSV fields.
+Pass ``--json`` for an opt-in JSON inspection projection.
 
 MongoDB options
 ---------------
