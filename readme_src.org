@@ -92,14 +92,28 @@ Split stdout and stderr into separate gzip files:
 bless --label run --split -- ./simulation
 # Produces run_{uuid}_stdout.log.gz and run_{uuid}_stderr.log.gz
 #+end_src
+HPC / Slurm runs with a log directory, typed Cap'n Proto receipt
+(=schema/bless_receipt.capnp=), graceful =SIGTERM= forwarding, and
+secret redaction:
+#+begin_src bash
+bless --label train --dir logs/bless \
+  --receipt receipts/train.capnp.bin \
+  --term-grace-secs 30 \
+  --redact-env AWS_SECRET_ACCESS_KEY \
+  -- ./train.sh
+bless receipt receipts/train.capnp.bin
+bless receipt receipts/train.capnp.bin --json
+#+end_src
 ** Query stored runs
-List gzip files in the current directory whose names look like
+List gzip files in the current directory (or =--dir DIR=) whose names look like
 ={label}_{uuid}.log.gz= or the split =*_stdout.log.gz= /
 =*_stderr.log.gz= pair. =<id>= is a full =run_uuid= or a unique prefix:
 #+begin_src bash
 bless ls
+bless --dir logs/bless ls
 bless show 11111111
 bless fetch 11111111-1111-1111-1111-111111111111
+bless receipt receipts/train.capnp.bin
 # writes {uuid}.log.gz; split runs write {uuid}_stdout.log.gz and
 # {uuid}_stderr.log.gz. -o PATH names one file; -o - writes gzip bytes
 # to stdout. Two matching streams with -o is an error.
@@ -198,7 +212,8 @@ pixi run docbld
 - Thiserror :: Typed error handling
 - UUID :: Run identification
 - MongoDB / BSON :: (optional, ~--features mongodb~) persist gzip blobs
-- Cap'n Proto :: (optional, ~--features serve~) RPC for serve mode
+- Cap'n Proto :: canonical binary =RunReceipt= (=--receipt=); RPC for serve mode (=--features serve=)
+- SHA-256 (=sha2=) :: streaming FIPS 180-4 digest of finalized gzip artifacts
 ** Documentation
 We use ~cocogitto~ via ~cog~ to handle commit conventions.
 *** Readme

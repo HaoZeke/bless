@@ -1,11 +1,13 @@
-//! Command-line logging helper for repeated runs with gzip (and optional
-//! MongoDB or remote serve) metadata tracking. This crate is a CLI, not a
-//! stable library: call `run` from the binary, use `BlessError` and `runner`
-//! from tests, and treat every other module as crate-private.
+//! Command-line logging helper for repeated runs with gzip, Cap'n Proto
+//! receipts, and optional MongoDB or remote serve metadata tracking. This
+//! crate is a CLI, not a stable library: call `run` from the binary, use
+//! `BlessError` and `runner` from tests, and treat every other module as
+//! crate-private.
 
 #![warn(clippy::all)]
 
 use std::process::ExitCode;
+use std::time::{Duration, Instant, SystemTime};
 
 use clap::Parser;
 use log::{error, trace};
@@ -18,9 +20,21 @@ use crate::error::BlessError;
 #[cfg(feature = "serve")]
 use crate::logger::setup_logger_with_extra;
 use crate::logger::{setup_logger, LoggerConfig};
-use crate::runner::{exit_code_from_status, run_command};
+use crate::receipt::{
+    collect_slurm_meta, detect_hostname, hash_gzip_artifacts, write_receipt_file, RunReceipt,
+    RECEIPT_SCHEMA_VERSION,
+};
+use crate::runner::{
+    exit_code_from_status, normalize_scrub_env, run_command_with_options, signal_from_status,
+    Redactor, RunOptions,
+};
 #[cfg(feature = "mongodb")]
 use crate::storage_backends::mongodb::{MongoDBStorage, SaveGzipBlobParams};
+
+#[allow(clippy::all, unused_parens, dead_code)]
+pub(crate) mod bless_receipt_capnp {
+    include!(concat!(env!("OUT_DIR"), "/bless_receipt_capnp.rs"));
+}
 
 pub(crate) mod cli;
 #[cfg(feature = "mongodb")]
@@ -28,6 +42,7 @@ pub(crate) mod db;
 pub mod error;
 pub(crate) mod logger;
 pub(crate) mod query;
+pub(crate) mod receipt;
 pub mod runner;
 pub(crate) mod safe_fs;
 pub(crate) mod storage_backends;
@@ -55,32 +70,19 @@ struct MongoPersist {
     files: Vec<crate::logger::GzipFile>,
     command: String,
     args: String,
-    start_time: std::time::SystemTime,
-    end_time: std::time::SystemTime,
+    start_time: SystemTime,
+    end_time: SystemTime,
 }
 
-/// Log SIGINT, SIGTERM, and the other terminal signals the old in-process
-/// main used to print. The task does not exit the process; the command's
-/// own handler still decides that.
+/// Log auxiliary non-fatal signals (`SIGHUP`, `SIGUSR1`, `SIGUSR2`, `SIGPIPE`,
+/// `SIGQUIT`, `SIGIO`). `SIGINT` and `SIGTERM` are handled directly by
+/// `runner::run_command_with_options` so they are forwarded to the child
+/// process group with graceful drain and receipt finalization.
 #[cfg(unix)]
-fn watch_termination_signals() {
+fn watch_auxiliary_signals() {
     use tokio::signal::unix::{signal, SignalKind};
 
     tokio::spawn(async {
-        let mut sigterm = match signal(SignalKind::terminate()) {
-            Ok(stream) => stream,
-            Err(err) => {
-                error!("could not watch SIGTERM: {err}");
-                return;
-            }
-        };
-        let mut sigint = match signal(SignalKind::interrupt()) {
-            Ok(stream) => stream,
-            Err(err) => {
-                error!("could not watch SIGINT: {err}");
-                return;
-            }
-        };
         let mut sighup = match signal(SignalKind::hangup()) {
             Ok(stream) => stream,
             Err(err) => {
@@ -125,8 +127,6 @@ fn watch_termination_signals() {
         };
         loop {
             tokio::select! {
-                _ = sigterm.recv() => error!("Received SIGTERM"),
-                _ = sigint.recv() => error!("Received SIGINT"),
                 _ = sighup.recv() => error!("Received SIGHUP"),
                 _ = sigusr1.recv() => error!("Received SIGUSR1"),
                 _ = sigusr2.recv() => error!("Received SIGUSR2"),
@@ -150,14 +150,16 @@ async fn run_parsed(cli: Cli) -> Result<ExitCode, BlessError> {
 }
 
 async fn run_async(cli: Cli) -> Result<ExitCode, BlessError> {
-    #[cfg(unix)]
-    watch_termination_signals();
-
     if let Some(ref query) = cli.query {
         #[cfg(feature = "serve")]
         if cli.serve.is_some() || cli.remote.is_some() {
             return Err(BlessError::Config(
-                "--serve and --remote cannot be combined with ls, show, or fetch".into(),
+                "--serve and --remote cannot be combined with ls, show, fetch, or receipt".into(),
+            ));
+        }
+        if cli.receipt.is_some() {
+            return Err(BlessError::Config(
+                "--receipt cannot be combined with query subcommands".into(),
             ));
         }
         crate::query::run(query, &cli).await?;
@@ -166,9 +168,17 @@ async fn run_async(cli: Cli) -> Result<ExitCode, BlessError> {
 
     #[cfg(feature = "serve")]
     if let Some(addr) = cli.serve.as_deref() {
+        if cli.receipt.is_some() {
+            return Err(BlessError::Config(
+                "--receipt cannot be combined with --serve".into(),
+            ));
+        }
         crate::serve::run_server(addr).await?;
         return Ok(ExitCode::SUCCESS);
     }
+
+    #[cfg(unix)]
+    watch_auxiliary_signals();
 
     let run_uuid = Uuid::new_v4().to_string();
 
@@ -209,15 +219,20 @@ async fn open_remote(
 ) -> Result<Option<crate::rpc::client::RemoteSession>, BlessError> {
     match cli.remote.as_deref() {
         Some(addr) => {
+            let (redactor, _) = Redactor::from_env_vars(&cli.redact_env)?;
             let command = cli.command.first().map(String::as_str).unwrap_or("");
             let args = cli
                 .command
                 .get(1..)
-                .map(|a| a.join(" "))
+                .map(|a| redactor.redact(&a.join(" ")))
                 .unwrap_or_default();
             Ok(Some(
                 crate::rpc::client::RemoteSession::connect(
-                    addr, &cli.label, run_uuid, command, &args,
+                    addr,
+                    &cli.label,
+                    run_uuid,
+                    &redactor.redact(command),
+                    &args,
                 )
                 .await?,
             ))
@@ -231,6 +246,14 @@ async fn run_local(
     run_uuid: &str,
     #[cfg(feature = "serve")] remote: Option<&crate::rpc::client::RemoteSession>,
 ) -> Result<CommandOutcome, BlessError> {
+    let scrubbed_env = normalize_scrub_env(&cli.scrub_env)?;
+    let (redactor, redacted_env) = Redactor::from_env_vars(&cli.redact_env)?;
+
+    let (command, args) = cli
+        .command
+        .split_first()
+        .ok_or_else(|| BlessError::Config("a command is required unless --serve is set".into()))?;
+
     let logger_config = LoggerConfig {
         label: &cli.label,
         uuid: run_uuid,
@@ -238,6 +261,7 @@ async fn run_local(
         format: &cli.format,
         output: cli.gzip_output(),
         split: cli.split,
+        dir: cli.dir.as_deref(),
     };
 
     #[cfg(feature = "serve")]
@@ -257,24 +281,33 @@ async fn run_local(
         None
     };
 
-    let (command, args) = cli
-        .command
-        .split_first()
-        .ok_or_else(|| BlessError::Config("a command is required unless --serve is set".into()))?;
+    let run_opts = RunOptions {
+        scrub_env: cli.scrub_env.clone(),
+        redactor: redactor.clone(),
+        term_grace: Duration::from_secs(cli.term_grace_secs),
+    };
 
-    let start_time = std::time::SystemTime::now();
-    let status = match run_command(command, args).await {
-        Ok(status) => {
-            if !status.success() {
+    let redacted_cmd = redactor.redact(command);
+    let redacted_args: Vec<String> = args.iter().map(|a| redactor.redact(a)).collect();
+    let redacted_args_joined = redacted_args.join(" ");
+
+    let start_time = SystemTime::now();
+    let start_instant = Instant::now();
+    let run_result = match run_command_with_options(command, args, &run_opts).await {
+        Ok(res) => {
+            if !res.status.success() {
                 error!(
                     "Command exited with status: {}",
-                    exit_code_from_status(status)
+                    exit_code_from_status(res.status)
                 );
             }
-            status
+            res
         }
         Err(BlessError::Io(e)) => {
-            error!("Failed to run command: {} {}", command, args.join(" "));
+            error!(
+                "Failed to run command: {} {}",
+                redacted_cmd, redacted_args_joined
+            );
             error!("Error: {}", e);
             handles.finish_all()?;
             return Err(BlessError::Io(e));
@@ -284,49 +317,72 @@ async fn run_local(
             return Err(e);
         }
     };
-    let end_time = std::time::SystemTime::now();
+    let elapsed = start_instant.elapsed();
+    let end_time = SystemTime::now();
 
-    let duration = match end_time.duration_since(start_time) {
-        Ok(d) => {
-            let skip_duration_trace = {
-                #[cfg(feature = "mongodb")]
-                {
-                    cli.use_mongodb
-                }
-                #[cfg(not(feature = "mongodb"))]
-                {
-                    false
-                }
-            };
-            if !skip_duration_trace {
-                trace!(
-                    "{} {} took {} to complete.",
-                    command,
-                    args.join(" "),
-                    humantime::format_duration(d)
-                );
+    let duration = {
+        let skip_duration_trace = {
+            #[cfg(feature = "mongodb")]
+            {
+                cli.use_mongodb
             }
-            humantime::format_duration(d).to_string()
+            #[cfg(not(feature = "mongodb"))]
+            {
+                false
+            }
+        };
+        let formatted = humantime::format_duration(elapsed).to_string();
+        if !skip_duration_trace {
+            trace!(
+                "{} {} took {} to complete.",
+                redacted_cmd,
+                redacted_args_joined,
+                formatted
+            );
         }
-        Err(e) => {
-            error!("Error calculating duration: {}", e);
-            "unknown".to_string()
-        }
+        formatted
     };
 
     handles.finish_all()?;
 
+    let exit_code = exit_code_from_status(run_result.status);
+
+    if let Some(receipt_path) = cli.receipt.as_deref() {
+        let logs = hash_gzip_artifacts(&handles.gzip_files())?;
+        let duration_ms = u64::try_from(elapsed.as_millis()).unwrap_or(u64::MAX);
+        let receipt = RunReceipt {
+            schema_version: RECEIPT_SCHEMA_VERSION,
+            run_uuid: run_uuid.to_string(),
+            label: cli.label.clone(),
+            command: redacted_cmd,
+            args: redacted_args,
+            hostname: detect_hostname(),
+            started_at: humantime::format_rfc3339_seconds(start_time).to_string(),
+            finished_at: humantime::format_rfc3339_seconds(end_time).to_string(),
+            duration_ms,
+            exit_code,
+            signal: signal_from_status(run_result.status),
+            max_rss_kib: run_result.max_rss_kib,
+            signaled_by_bless: run_result.signaled_by_bless,
+            slurm: collect_slurm_meta(),
+            logs,
+            scrubbed_env,
+            redacted_env,
+        };
+        write_receipt_file(receipt_path, &receipt)?;
+    }
+
     #[cfg(feature = "mongodb")]
     let persist = persist_files.map(|files| MongoPersist {
         files,
-        command: command.clone(),
-        args: args.join(" "),
+        command: redactor.redact(command),
+        args: redacted_args_joined,
         start_time,
         end_time,
     });
 
     Ok(CommandOutcome {
-        exit_code: exit_code_from_status(status),
+        exit_code,
         duration,
         #[cfg(feature = "mongodb")]
         persist,

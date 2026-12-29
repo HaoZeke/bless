@@ -4,11 +4,10 @@
 //! open also sets `O_NOFOLLOW`, so a symlink at the final path component is an
 //! error instead of a write or read of the target.
 
-use std::fs::{File, OpenOptions};
-use std::io;
-#[cfg(feature = "serve")]
-use std::io::Write;
+use std::fs::{self, File, OpenOptions};
+use std::io::{self, Read, Write};
 use std::path::Path;
+use uuid::Uuid;
 
 pub(crate) fn create_exclusive(path: &Path) -> io::Result<File> {
     let mut opts = OpenOptions::new();
@@ -51,8 +50,133 @@ pub(crate) fn append_bytes_nofollow(path: &Path, bytes: &[u8]) -> io::Result<()>
     Ok(())
 }
 
+/// Read up to `max_bytes` from `path` without following a trailing symlink.
+///
+/// Fails with [`io::ErrorKind::InvalidData`] if the file contains more than
+/// `max_bytes` bytes, preventing unbounded allocation on untrusted inputs.
+pub(crate) fn read_bounded_nofollow(path: &Path, max_bytes: usize) -> io::Result<Vec<u8>> {
+    let file = open_read_nofollow(path)?;
+    let limit = (max_bytes as u64).saturating_add(1);
+    let mut buf = Vec::new();
+    file.take(limit).read_to_end(&mut buf)?;
+    if buf.len() > max_bytes {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            format!("file exceeds maximum allowed size of {max_bytes} bytes"),
+        ));
+    }
+    Ok(buf)
+}
+
+/// Atomically write `bytes` to `dest` via a sibling exclusive temp file,
+/// `sync_all`, and `rename`, refusing if `dest` is a symlink or directory.
+pub(crate) fn write_atomic_nofollow(dest: &Path, bytes: &[u8]) -> io::Result<()> {
+    reject_symlink_or_dir(dest)?;
+
+    let parent = match dest.parent() {
+        Some(p) if !p.as_os_str().is_empty() => p,
+        _ => Path::new("."),
+    };
+    let tmp_name = format!(".bless-tmp-{}.tmp", Uuid::new_v4());
+    let tmp_path = parent.join(tmp_name);
+
+    let write_res = (|| -> io::Result<()> {
+        let mut file = create_exclusive(&tmp_path)?;
+        file.write_all(bytes)?;
+        file.sync_all()?;
+        Ok(())
+    })();
+
+    if let Err(err) = write_res {
+        let _ = fs::remove_file(&tmp_path);
+        return Err(err);
+    }
+
+    if let Err(err) = reject_symlink_or_dir(dest) {
+        let _ = fs::remove_file(&tmp_path);
+        return Err(err);
+    }
+
+    if let Err(err) = fs::rename(&tmp_path, dest) {
+        let _ = fs::remove_file(&tmp_path);
+        return Err(err);
+    }
+
+    Ok(())
+}
+
+fn reject_symlink_or_dir(path: &Path) -> io::Result<()> {
+    match fs::symlink_metadata(path) {
+        Ok(meta) => {
+            if meta.file_type().is_symlink() {
+                Err(io::Error::new(
+                    io::ErrorKind::InvalidInput,
+                    format!("refusing to follow symlink at {}", path.display()),
+                ))
+            } else if meta.is_dir() {
+                Err(io::Error::new(
+                    io::ErrorKind::InvalidInput,
+                    format!("destination is a directory: {}", path.display()),
+                ))
+            } else {
+                Ok(())
+            }
+        }
+        Err(err) if err.kind() == io::ErrorKind::NotFound => Ok(()),
+        Err(err) => Err(err),
+    }
+}
+
 #[cfg(unix)]
 fn nofollow(opts: &mut OpenOptions) {
     use std::os::unix::fs::OpenOptionsExt;
     opts.custom_flags(libc::O_NOFOLLOW);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn write_atomic_creates_and_replaces_regular_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("receipt.capnp.bin");
+        write_atomic_nofollow(&path, b"first").unwrap();
+        assert_eq!(fs::read(&path).unwrap(), b"first");
+        write_atomic_nofollow(&path, b"second-bytes").unwrap();
+        assert_eq!(fs::read(&path).unwrap(), b"second-bytes");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn write_atomic_refuses_symlink_and_preserves_target() {
+        let dir = tempfile::tempdir().unwrap();
+        let target = dir.path().join("secret");
+        fs::write(&target, b"keep").unwrap();
+        let link = dir.path().join("receipt.capnp.bin");
+        std::os::unix::fs::symlink(&target, &link).unwrap();
+
+        let err = write_atomic_nofollow(&link, b"overwrite").unwrap_err();
+        assert_eq!(err.kind(), io::ErrorKind::InvalidInput);
+        assert_eq!(fs::read(&target).unwrap(), b"keep");
+    }
+
+    #[test]
+    fn write_atomic_refuses_directory() {
+        let dir = tempfile::tempdir().unwrap();
+        let sub = dir.path().join("subdir");
+        fs::create_dir(&sub).unwrap();
+        let err = write_atomic_nofollow(&sub, b"data").unwrap_err();
+        assert_eq!(err.kind(), io::ErrorKind::InvalidInput);
+    }
+
+    #[test]
+    fn read_bounded_accepts_exact_limit_and_rejects_oversize() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("buf.bin");
+        fs::write(&path, vec![0xABu8; 16]).unwrap();
+        assert_eq!(read_bounded_nofollow(&path, 16).unwrap().len(), 16);
+        let err = read_bounded_nofollow(&path, 15).unwrap_err();
+        assert_eq!(err.kind(), io::ErrorKind::InvalidData);
+    }
 }

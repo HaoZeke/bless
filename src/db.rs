@@ -24,6 +24,7 @@ mod tests {
     use crate::error::BlessError;
 
     #[tokio::test]
+    #[allow(clippy::await_holding_lock)]
     async fn setup_mongodb_without_uri_is_config_error() {
         static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
         let _guard = LOCK.lock().expect("env lock");
