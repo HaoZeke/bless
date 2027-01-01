@@ -175,6 +175,7 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#rotate-bytes-bytes"><code class="docutils literal notranslate"><span class="pre">--rotate-bytes</span> <span class="pre">BYTES</span></code></a></li>
 <li><a class="reference internal" href="#label-label"><code class="docutils literal notranslate"><span class="pre">--label</span> <span class="pre">&lt;LABEL&gt;</span></code></a></li>
 <li><a class="reference internal" href="#dir-dir"><code class="docutils literal notranslate"><span class="pre">--dir</span> <span class="pre">&lt;DIR&gt;</span></code></a></li>
+<li><a class="reference internal" href="#export-run-uuid"><code class="docutils literal notranslate"><span class="pre">--export-run-uuid</span></code></a></li>
 <li><a class="reference internal" href="#receipt-path"><code class="docutils literal notranslate"><span class="pre">--receipt</span> <span class="pre">&lt;PATH&gt;</span></code></a></li>
 <li><a class="reference internal" href="#scrub-env-var"><code class="docutils literal notranslate"><span class="pre">--scrub-env</span> <span class="pre">&lt;VAR&gt;</span></code></a></li>
 <li><a class="reference internal" href="#redact-env-var"><code class="docutils literal notranslate"><span class="pre">--redact-env</span> <span class="pre">&lt;VAR&gt;</span></code></a></li>
@@ -271,7 +272,7 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="4"><span class="n">bless</span> <span class="p">[</span><span class="o">--</span><span class="nb">dir</span> <span class="n">DIR</span><span class="p">]</span> <span class="n">show</span> <span class="o">&lt;</span><span class="nb">id</span><span class="o">&gt;</span>
 </span><span data-line="5"><span class="n">bless</span> <span class="p">[</span><span class="o">--</span><span class="nb">dir</span> <span class="n">DIR</span><span class="p">]</span> <span class="n">fetch</span> <span class="o">&lt;</span><span class="nb">id</span><span class="o">&gt;</span> <span class="p">[</span><span class="o">-</span><span class="n">o</span> <span class="n">PATH</span><span class="p">]</span>
 </span><span data-line="6"><span class="n">bless</span> <span class="n">receipt</span> <span class="o">&lt;</span><span class="n">PATH</span><span class="o">&gt;</span> <span class="p">[</span><span class="o">--</span><span class="n">json</span><span class="p">]</span>
-</span><span data-line="7"><span class="n">bless</span> <span class="p">[</span><span class="o">--</span><span class="nb">dir</span> <span class="n">DIR</span><span class="p">]</span> <span class="n">verify</span> <span class="o">&lt;</span><span class="n">PATH</span><span class="o">&gt;</span> <span class="p">[</span><span class="o">--</span><span class="n">json</span><span class="p">]</span> <span class="p">[</span><span class="n">CHECKS</span><span class="p">]</span>
+</span><span data-line="7"><span class="n">bless</span> <span class="p">[</span><span class="o">--</span><span class="nb">dir</span> <span class="n">DIR</span><span class="p">]</span> <span class="n">verify</span> <span class="o">&lt;</span><span class="n">PATH</span><span class="o">&gt;</span> <span class="p">[</span><span class="o">--</span><span class="n">json</span> <span class="o">|</span> <span class="o">--</span><span class="n">otlp</span><span class="p">]</span> <span class="p">[</span><span class="n">CHECKS</span><span class="p">]</span>
 </span><span data-line="8"><span class="n">bless</span> <span class="p">[</span><span class="o">--</span><span class="nb">dir</span> <span class="n">DIR</span><span class="p">]</span> <span class="n">pack</span> <span class="o">&lt;</span><span class="n">PATH</span><span class="o">&gt;</span> <span class="o">-</span><span class="n">o</span> <span class="o">&lt;</span><span class="n">FILE</span><span class="o">&gt;</span> <span class="p">[</span><span class="n">CHECKS</span><span class="p">]</span>
 </span></pre></div>
 </div>
@@ -291,16 +292,17 @@ or unknown fields, trailing content and a symlink in place of the file.</p>
 </span><span data-line="6"><span class="w">  </span><span class="nt">"split"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
 </span><span data-line="7"><span class="w">  </span><span class="nt">"no_timestamp"</span><span class="p">:</span><span class="w"> </span><span class="kc">false</span><span class="p">,</span>
 </span><span data-line="8"><span class="w">  </span><span class="nt">"rotate_bytes"</span><span class="p">:</span><span class="w"> </span><span class="mi">67108864</span><span class="p">,</span>
-</span><span data-line="9"><span class="w">  </span><span class="nt">"term_grace_secs"</span><span class="p">:</span><span class="w"> </span><span class="mi">30</span><span class="p">,</span>
-</span><span data-line="10"><span class="w">  </span><span class="nt">"scrub_env"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"BUILD_PASSWORD"</span><span class="p">],</span>
-</span><span data-line="11"><span class="w">  </span><span class="nt">"redact_env"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"BUILD_TOKEN"</span><span class="p">]</span>
-</span><span data-line="12"><span class="p">}</span>
+</span><span data-line="9"><span class="w">  </span><span class="nt">"export_run_uuid"</span><span class="p">:</span><span class="w"> </span><span class="kc">false</span><span class="p">,</span>
+</span><span data-line="10"><span class="w">  </span><span class="nt">"term_grace_secs"</span><span class="p">:</span><span class="w"> </span><span class="mi">30</span><span class="p">,</span>
+</span><span data-line="11"><span class="w">  </span><span class="nt">"scrub_env"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"BUILD_PASSWORD"</span><span class="p">],</span>
+</span><span data-line="12"><span class="w">  </span><span class="nt">"redact_env"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"BUILD_TOKEN"</span><span class="p">]</span>
+</span><span data-line="13"><span class="p">}</span>
 </span></pre></div>
 </div>
 <p>These are all the supported keys. Omit any key to use the usual default.
 Values supplied for <code class="docutils literal notranslate"><span class="pre">label</span></code>, <code class="docutils literal notranslate"><span class="pre">dir</span></code>, <code class="docutils literal notranslate"><span class="pre">cwd</span></code>, <code class="docutils literal notranslate"><span class="pre">format</span></code>, <code class="docutils literal notranslate"><span class="pre">rotate_bytes</span></code> and
 <code class="docutils literal notranslate"><span class="pre">term_grace_secs</span></code> on the command line take precedence. Either source can
-enable <code class="docutils literal notranslate"><span class="pre">split</span></code> or <code class="docutils literal notranslate"><span class="pre">no_timestamp</span></code>. Both lists of variable names apply.
+enable <code class="docutils literal notranslate"><span class="pre">split</span></code>, <code class="docutils literal notranslate"><span class="pre">no_timestamp</span></code> or <code class="docutils literal notranslate"><span class="pre">export_run_uuid</span></code>. Both lists of variable names apply.
 The program and its arguments come from the command line.</p>
 </section>
 <section id="cwd-dir">
@@ -328,6 +330,14 @@ one object per stream. See <a class="reference internal" href="../howto/verify-a
 <p>Directory for default <code class="docutils literal notranslate"><span class="pre">{label}_{uuid}.log.gz</span></code> files when wrapping a
 command (created if missing, ignored when <code class="docutils literal notranslate"><span class="pre">-o</span></code> is set) and target
 directory for <code class="docutils literal notranslate"><span class="pre">ls</span></code>, <code class="docutils literal notranslate"><span class="pre">show</span></code>, <code class="docutils literal notranslate"><span class="pre">fetch</span></code>, <code class="docutils literal notranslate"><span class="pre">verify</span></code> and <code class="docutils literal notranslate"><span class="pre">pack</span></code>.</p>
+</section>
+<section id="export-run-uuid">
+<h3><code class="docutils literal notranslate"><span class="pre">--export-run-uuid</span></code><a class="headerlink" href="#export-run-uuid" title="Link to this heading">#</a></h3>
+<p>Pass the run’s UUIDv4 to the child as <code class="docutils literal notranslate"><span class="pre">BLESS_RUN_UUID</span></code>, replacing
+any inherited value. By default the child inherits its usual
+environment. The option requires a child and conflicts with removing
+or redacting that variable. An environment value can help find
+a receipt. Use an independent check to authenticate the run.</p>
 </section>
 <section id="receipt-path">
 <h3><code class="docutils literal notranslate"><span class="pre">--receipt</span> <span class="pre">&lt;PATH&gt;</span></code><a class="headerlink" href="#receipt-path" title="Link to this heading">#</a></h3>
@@ -500,6 +510,54 @@ peak resident memory in KiB, child exit and signal information, and a
 <code class="docutils literal notranslate"><span class="pre">logs</span></code> array. Each array entry contains <code class="docutils literal notranslate"><span class="pre">name</span></code>, <code class="docutils literal notranslate"><span class="pre">stream</span></code>, <code class="docutils literal notranslate"><span class="pre">size_bytes</span></code> and
 <code class="docutils literal notranslate"><span class="pre">sha256</span></code>. Unavailable optional values are null. The command omits arguments,
 hostnames and the list of allocated nodes.</p>
+<p>Pass <code class="docutils literal notranslate"><span class="pre">--otlp</span></code> to <code class="docutils literal notranslate"><span class="pre">verify</span></code> for one <a class="reference external" href="https://opentelemetry.io/docs/specs/otlp/">OTLP/HTTP</a> JSON request on stdout.
+Choose one of <code class="docutils literal notranslate"><span class="pre">--otlp</span></code> and <code class="docutils literal notranslate"><span class="pre">--json</span></code>. A successful verification emits
+one <code class="docutils literal notranslate"><span class="pre">bless.run.finished</span></code> record with the saved completion time.
+The scope is <code class="docutils literal notranslate"><span class="pre">bless.verify</span></code> and the service name is <code class="docutils literal notranslate"><span class="pre">bless</span></code>.</p>
+<div class="table-wrapper docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Attribute</p></th>
+<th class="head"><p>Value</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">bless.run.id</span></code></p></td>
+<td><p>UUID in the receipt</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">bless.receipt.sha256</span></code></p></td>
+<td><p>Lower-case digest of the binary receipt</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">log.record.uid</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">bless.run.finished:</span></code> followed by that digest</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">process.exit.code</span></code></p></td>
+<td><p>Child exit code</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">bless.run.signal</span></code></p></td>
+<td><p>Recorded signal number, when available</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">bless.run.duration_ms</span></code></p></td>
+<td><p>Elapsed milliseconds</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">bless.log.count</span></code></p></td>
+<td><p>Number of checked log files, including parts</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">bless.slurm.job.id</span></code>, <code class="docutils literal notranslate"><span class="pre">bless.slurm.array.job.id</span></code>, <code class="docutils literal notranslate"><span class="pre">bless.slurm.array.task.id</span></code></p></td>
+<td><p>Decimal scheduler IDs when present</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">bless.slurm.step.id</span></code></p></td>
+<td><p>A decimal ID, <code class="docutils literal notranslate"><span class="pre">batch</span></code>, <code class="docutils literal notranslate"><span class="pre">extern</span></code> or <code class="docutils literal notranslate"><span class="pre">interactive</span></code></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The record uses INFO (9) for a successful command and ERROR (17)
+for a nonzero exit or signal. The verifier omits command text,
+paths, labels, hosts, partitions and raw lines. The event uses
+the scheduler fields saved at capture. The collector can add its
+own observation time. The <a class="reference external" href="https://opentelemetry.io/docs/specs/semconv/registry/attributes/log/">record UID convention</a> is in development.
+The <code class="docutils literal notranslate"><span class="pre">bless.*</span></code> attributes belong to this application.</p>
 <p><code class="docutils literal notranslate"><span class="pre">pack</span></code> writes a new gzip-compressed tar archive. It uses only the original
 binary receipt and the verified gzip files. Each member has a single
 filename, mode 0600 and a fixed timestamp. The output must be a new file.

@@ -170,6 +170,7 @@ data-aria-dark="Switch to auto color mode">
     <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
 <li><a class="reference internal" href="#capture-a-run">Capture a run</a></li>
 <li><a class="reference internal" href="#check-the-identity-of-a-batch-job">Check the identity of a batch job</a></li>
+<li><a class="reference internal" href="#join-a-warning-to-a-completed-run">Join a warning to a completed run</a></li>
 <li><a class="reference internal" href="#transfer-the-run">Transfer the run</a></li>
 <li><a class="reference internal" href="#keep-a-long-run-manageable">Keep a long run manageable</a></li>
 </ul>
@@ -266,6 +267,37 @@ two invocations within the same step. The values inside a receipt come
 from the process that captured it. Check any signature and the identity of
 the signer independently. A digest taken from the same untrusted directory
 cannot authenticate the run.</p>
+</section>
+<section id="join-a-warning-to-a-completed-run">
+<h2>Join a warning to a completed run<a class="headerlink" href="#join-a-warning-to-a-completed-run" title="Link to this heading">#</a></h2>
+<p>A batch step can run the same command several times. Give each attempt
+a fresh directory and ask Bless to pass the run UUID to the child.</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="nv">attempt</span><span class="o">=</span><span class="k">$(</span>mktemp<span class="w"> </span>-d<span class="k">)</span>
+</span><span data-line="2">bless<span class="w"> </span>--export-run-uuid<span class="w"> </span>--dir<span class="w"> </span><span class="s2">"</span><span class="nv">$attempt</span><span class="s2">"</span><span class="w"> </span>--receipt<span class="w"> </span><span class="s2">"</span><span class="nv">$attempt</span><span class="s2">/run.bin"</span><span class="w"> </span>--<span class="w"> </span><span class="se">\</span>
+</span><span data-line="3"><span class="w">  </span>sh<span class="w"> </span>-c<span class="w"> </span><span class="s1">'printf "run %s\n" "$BLESS_RUN_UUID"'</span>
+</span><span data-line="4">bless<span class="w"> </span>verify<span class="w"> </span><span class="s2">"</span><span class="nv">$attempt</span><span class="s2">/run.bin"</span><span class="w"> </span>--otlp
+</span></pre></div>
+</div>
+<p>For example, a version of <code class="docutils literal notranslate"><span class="pre">eb-keep-logs</span></code> that supports the variable
+includes it as <code class="docutils literal notranslate"><span class="pre">runUuid</span></code> in RFC 5424 structured data and as
+<code class="docutils literal notranslate"><span class="pre">BLESS_RUN_UUID</span></code> in the native journal on a retention warning.
+Some rsyslog parsers return <code class="docutils literal notranslate"><span class="pre">runuuid</span></code> in lower case. Match that field
+to the <code class="docutils literal notranslate"><span class="pre">bless.run.id</span></code> attribute in the completed event. Check the
+keeper’s file count separately from <code class="docutils literal notranslate"><span class="pre">process.exit.code</span></code>. A successful
+copy of a log from a failed build still leaves a failed build.</p>
+<p>For an independently checked run, get the expected values from a
+trusted record. Verify its signature and the intended signer separately.</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">bless<span class="w"> </span>verify<span class="w"> </span><span class="s2">"</span><span class="nv">$attempt</span><span class="s2">/run.bin"</span><span class="w"> </span>--run-uuid<span class="w"> </span><span class="s2">"</span><span class="nv">$RUN_UUID</span><span class="s2">"</span><span class="w"> </span><span class="se">\</span>
+</span><span data-line="2"><span class="w">  </span>--receipt-sha256<span class="w"> </span><span class="s2">"</span><span class="nv">$RECEIPT_SHA256</span><span class="s2">"</span><span class="w"> </span>--job-id<span class="w"> </span><span class="s2">"</span><span class="nv">$JOB_ID</span><span class="s2">"</span><span class="w"> </span>--otlp
+</span></pre></div>
+</div>
+<p>Read one JSON request from stdout only on a successful check. A
+mismatch or missing file leaves stdout empty. An exporter can send
+the request to the collector’s <code class="docutils literal notranslate"><span class="pre">/v1/logs</span></code> endpoint with content type
+<code class="docutils literal notranslate"><span class="pre">application/json</span></code>. Follow the <a class="reference external" href="https://opentelemetry.io/docs/specs/otlp/">OTLP response rules</a>.
+A response with partial success stops retries of that request. Keep
+the original receipt private. The event gives an operator a way to
+find it and carries no signature of its own.</p>
 </section>
 <section id="transfer-the-run">
 <h2>Transfer the run<a class="headerlink" href="#transfer-the-run" title="Link to this heading">#</a></h2>
