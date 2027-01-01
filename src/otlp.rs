@@ -46,7 +46,7 @@ fn request(run: &RunReceipt, digest: &str) -> Result<Value, BlessError> {
         attrs.push(integer("bless.run.signal", signal.into()));
     }
     if let Some(slurm) = &run.slurm {
-        // These values come from the child environment. Exclude free text,
+        // Use the capture environment saved in the receipt. Exclude free text,
         // including job names, partitions, hosts and arbitrary step labels.
         for (key, value) in [
             ("bless.slurm.job.id", &slurm.job_id),
