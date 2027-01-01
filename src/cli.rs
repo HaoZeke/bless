@@ -42,7 +42,7 @@ pub(crate) struct Cli {
     #[arg(long = "scrub-env", value_name = "VAR")]
     pub scrub_env: Vec<String>,
 
-    /// Keep VAR in the child environment, but redact its value in captured logs (repeatable)
+    /// Mask a single-line UTF-8 value in captured logs and keep VAR in the child (repeatable)
     #[arg(long = "redact-env", value_name = "VAR")]
     pub redact_env: Vec<String>,
 

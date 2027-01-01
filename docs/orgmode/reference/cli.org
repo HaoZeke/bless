@@ -92,8 +92,11 @@ Remove =VAR= from the wrapped child process environment (repeatable;
 ** =--redact-env <VAR>=
 
 Keep =VAR= in the wrapped child environment while replacing its value
-with =[REDACTED]= in captured stdout/stderr logs and receipt arguments
-(repeatable).
+with =[REDACTED]= in captured stdout/stderr logs and receipt arguments.
+Repeat the flag for each variable. Empty or unset variables have no effect.
+Bless reads one line at a time. A value containing CR, LF or invalid UTF-8
+stops capture before the command starts. Use =--scrub-env= to remove such a
+variable from the child instead.
 
 ** =--term-grace-secs <SECS>=
 

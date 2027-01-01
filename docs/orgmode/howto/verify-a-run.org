@@ -26,8 +26,8 @@ check returns 0.
 
 The receipt can contain arguments, paths, the host name and allocation
 details. Protect it and any archive you make from it. Use =--scrub-env=
-to remove a variable from the child or =--redact-env= to mask its value
-in captured text. Avoid passing private data as arguments.
+to remove a variable from the child or =--redact-env= to mask its exact
+single-line UTF-8 value in captured text. Avoid passing private data as arguments.
 
 * Check the identity of a batch job
 

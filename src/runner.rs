@@ -68,11 +68,21 @@ impl Redactor {
             validate_env_var_name("--redact-env", name)?;
             sorted.insert(name.clone());
         }
-        let values: Vec<String> = sorted
-            .iter()
-            .filter_map(|name| std::env::var(name).ok())
-            .filter(|v| !v.is_empty())
-            .collect();
+        let mut values = Vec::new();
+        for name in &sorted {
+            // The capture path sees one UTF-8 line at a time and strips CRLF.
+            // A value outside that domain cannot be masked reliably.
+            match std::env::var(name) {
+                Ok(value) if value.is_empty() => continue,
+                Ok(value) if !value.contains(['\r', '\n']) => values.push(value),
+                Err(std::env::VarError::NotPresent) => continue,
+                _ => {
+                    return Err(BlessError::Config(format!(
+                        "--redact-env requires a single UTF-8 line for {name}"
+                    )));
+                }
+            }
+        }
         Ok((Self::from_values(values), sorted.into_iter().collect()))
     }
 
