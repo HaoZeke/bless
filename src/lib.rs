@@ -47,6 +47,7 @@ pub mod runner;
 pub(crate) mod safe_fs;
 pub(crate) mod storage_backends;
 pub(crate) mod verify;
+pub(crate) mod when;
 
 #[cfg(feature = "serve")]
 #[allow(clippy::all, unused_parens, dead_code)]
@@ -332,7 +333,7 @@ async fn run_local(
                 false
             }
         };
-        let formatted = humantime::format_duration(elapsed).to_string();
+        let formatted = when::duration(elapsed);
         if !skip_duration_trace {
             trace!(
                 "{} {} took {} to complete.",
@@ -358,8 +359,8 @@ async fn run_local(
             command: redacted_cmd,
             args: redacted_args,
             hostname: detect_hostname(),
-            started_at: humantime::format_rfc3339_seconds(start_time).to_string(),
-            finished_at: humantime::format_rfc3339_seconds(end_time).to_string(),
+            started_at: when::rfc3339(start_time),
+            finished_at: when::rfc3339(end_time),
             duration_ms,
             exit_code,
             signal: signal_from_status(run_result.status),

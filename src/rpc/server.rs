@@ -1,6 +1,5 @@
 use crate::bless_log_capnp::{bless_server, log_line, log_sink};
-use capnp::capability::Promise;
-use capnp_rpc::pry;
+use crate::when;
 use flate2::write::GzEncoder;
 use flate2::Compression;
 use log::Level;
@@ -8,6 +7,7 @@ use std::collections::HashMap;
 use std::fs::{self, File};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -91,7 +91,7 @@ fn capnp_level_display(level: Result<log_line::Level, capnp::NotInSchema>) -> &'
 fn format_session_log_line(timestamp: f64, level: &str, message: &str) -> String {
     format!(
         "[{} {}] {}",
-        humantime::format_rfc3339_seconds(system_time_from_unix_secs(timestamp)),
+        when::rfc3339(system_time_from_unix_secs(timestamp)),
         level,
         message
     )
@@ -116,20 +116,17 @@ impl BlessServerImpl {
 }
 
 impl bless_server::Server for BlessServerImpl {
-    fn open_session(
-        &mut self,
+    async fn open_session(
+        self: Rc<Self>,
         params: bless_server::OpenSessionParams,
         mut results: bless_server::OpenSessionResults,
-    ) -> Promise<(), capnp::Error> {
-        let meta = pry!(pry!(params.get()).get_meta());
-        let label = pry!(text(pry!(meta.get_label()).to_str()));
-        let uuid = pry!(text(pry!(meta.get_uuid()).to_str()));
-        let command = pry!(text(pry!(meta.get_command()).to_str()));
+    ) -> Result<(), capnp::Error> {
+        let meta = params.get()?.get_meta()?;
+        let label = text(meta.get_label()?.to_str())?;
+        let uuid = text(meta.get_uuid()?.to_str())?;
+        let command = text(meta.get_command()?.to_str())?;
 
-        let file = match create_session_log(&self.data_dir, &label, &uuid) {
-            Ok(file) => file,
-            Err(err) => return Promise::err(err),
-        };
+        let file = create_session_log(&self.data_dir, &label, &uuid)?;
         let encoder = GzEncoder::new(file, Compression::default());
 
         let state = Arc::new(Mutex::new(SessionState {
@@ -154,15 +151,15 @@ impl bless_server::Server for BlessServerImpl {
         results.get().set_sink(capnp_rpc::new_client(sink));
 
         eprintln!("[serve] session opened: {label} ({uuid}) cmd={command}");
-        Promise::ok(())
+        Ok(())
     }
 
-    fn list_sessions(
-        &mut self,
+    async fn list_sessions(
+        self: Rc<Self>,
         params: bless_server::ListSessionsParams,
         mut results: bless_server::ListSessionsResults,
-    ) -> Promise<(), capnp::Error> {
-        let limit = pry!(params.get()).get_limit() as usize;
+    ) -> Result<(), capnp::Error> {
+        let limit = params.get()?.get_limit() as usize;
         let sessions = self.sessions.lock().expect("sessions mutex poisoned");
         let completed = self.completed.lock().expect("completed mutex poisoned");
 
@@ -188,7 +185,7 @@ impl bless_server::Server for BlessServerImpl {
             entry.set_exit_code(summary.exit_code);
         }
 
-        Promise::ok(())
+        Ok(())
     }
 }
 
@@ -200,12 +197,12 @@ struct LogSinkImpl {
 }
 
 impl log_sink::Server for LogSinkImpl {
-    fn write_batch(
-        &mut self,
+    async fn write_batch(
+        self: Rc<Self>,
         params: log_sink::WriteBatchParams,
         _results: log_sink::WriteBatchResults,
-    ) -> Promise<(), capnp::Error> {
-        let lines = pry!(pry!(params.get()).get_lines());
+    ) -> Result<(), capnp::Error> {
+        let lines = params.get()?.get_lines()?;
         let mut state = self.state.lock().expect("session mutex poisoned");
 
         for line in lines.iter() {
@@ -222,17 +219,18 @@ impl log_sink::Server for LogSinkImpl {
             state.line_count += 1;
         }
 
-        Promise::ok(())
+        Ok(())
     }
 
-    fn close(
-        &mut self,
+    async fn close(
+        self: Rc<Self>,
         params: log_sink::CloseParams,
         _results: log_sink::CloseResults,
-    ) -> Promise<(), capnp::Error> {
-        let reader = pry!(params.get());
+    ) -> Result<(), capnp::Error> {
+        let reader = params.get()?;
         let exit_code = reader.get_exit_code();
-        let duration = pry!(reader.get_duration())
+        let duration = reader
+            .get_duration()?
             .to_str()
             .unwrap_or("unknown")
             .to_string();
@@ -287,12 +285,12 @@ impl log_sink::Server for LogSinkImpl {
             "line_count": line_count,
         });
         if let Err(err) = append_session_index(&index_path, &entry) {
-            return Promise::err(capnp::Error::failed(format!(
+            return Err(capnp::Error::failed(format!(
                 "failed to write session index: {err}"
             )));
         }
 
-        Promise::ok(())
+        Ok(())
     }
 }
 

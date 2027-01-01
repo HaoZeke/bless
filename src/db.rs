@@ -10,7 +10,9 @@ pub async fn setup_mongodb() -> Result<Client, BlessError> {
         .map_err(|_| BlessError::Config("MONGODB_URI environment variable not set".into()))?;
 
     let options = if client_uri.starts_with("mongodb+srv") {
-        ClientOptions::parse_with_resolver_config(&client_uri, ResolverConfig::cloudflare()).await?
+        ClientOptions::parse(&client_uri)
+            .resolver_config(ResolverConfig::cloudflare())
+            .await?
     } else {
         ClientOptions::parse(&client_uri).await?
     };

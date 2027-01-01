@@ -1,0 +1,14 @@
+name: policy
+
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: "23 5 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  policy:
+    uses: stackhands/.github/.github/workflows/policy.yml@5f32bbaf32c05f02b53ee0672ddd13ac9c021e3d # main
