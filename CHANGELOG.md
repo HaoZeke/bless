@@ -2,6 +2,13 @@
 All notable changes to this project will be documented in this file. See [conventional commits](https://www.conventionalcommits.org/) for commit guidelines.
 
 - - -
+## v0.8.0 - 2027-01-01
+#### Features
+- `bless verify --archive FILE` checks a transferred run without unpacking it. Use the same receipt digest, run UUID and Slurm IDs that you would supply for local logs.
+- JSON and OpenTelemetry exports retain the recorded command outcome. The verifier checks the complete archive, including the compressed stream trailer, before writing a report.
+- The archive reader rejects extra files, missing logs, changed bytes and a conflicting `--dir` in either argument order.
+
+- - -
 ## v0.7.0 - 2027-01-01
 #### Features
 - `--export-run-uuid` passes a new `BLESS_RUN_UUID` to the child so a warning can identify its run. Enable it explicitly on the command line or with `export_run_uuid` in the capture settings.
