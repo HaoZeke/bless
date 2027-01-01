@@ -1,8 +1,9 @@
+.. Written by meerkat from cli.org
+
 =============
 CLI Reference
 =============
 
-    :Author: Rohit Goswami
 
 
 Synopsis
@@ -16,9 +17,56 @@ Synopsis
     bless [--dir DIR] show <id>
     bless [--dir DIR] fetch <id> [-o PATH]
     bless receipt <PATH> [--json]
+    bless [--dir DIR] verify <PATH> [--json] [CHECKS]
+    bless [--dir DIR] pack <PATH> -o <FILE> [CHECKS]
 
 Options
 -------
+
+``--config PATH``
+~~~~~~~~~~~~~~~~~
+
+Read a single UTF-8 JSON object from the named regular file, up to 64 KiB.
+The command reads no configuration file by default. It rejects duplicate
+or unknown fields, trailing content and a symlink in place of the file.
+
+.. code:: json
+
+    {
+      "label": "compile",
+      "dir": "logs",
+      "cwd": "src",
+      "format": "jsonl",
+      "split": true,
+      "no_timestamp": false,
+      "rotate_bytes": 67108864,
+      "term_grace_secs": 30,
+      "scrub_env": ["BUILD_PASSWORD"],
+      "redact_env": ["BUILD_TOKEN"]
+    }
+
+These are all the supported keys. Omit any key to use the usual default.
+Values supplied for ``label``, ``dir``, ``cwd``, ``format``, ``rotate_bytes`` and
+``term_grace_secs`` on the command line take precedence. Either source can
+enable ``split`` or ``no_timestamp``. Both lists of variable names apply.
+The program and its arguments come from the command line.
+
+``--cwd DIR``
+~~~~~~~~~~~~~
+
+Start the child in this directory. Resolve relative paths from the
+directory where you invoke ``bless``. The log and receipt paths stay
+relative to that directory even when the child changes directories.
+
+``--rotate-bytes BYTES``
+~~~~~~~~~~~~~~~~~~~~~~~~
+
+Start another local gzip file when the next formatted record would take
+the current file over this many uncompressed bytes. The threshold must be
+positive. A single large record can exceed it. Each stream rotates on its
+own. The first part keeps its name and later parts use ``.part000002.log.gz``
+and successive numbers. Use this option for local capture. MongoDB stores
+one object per stream. See :doc:`the transfer guide <../howto/verify-a-run>` for a worked example.
 
 ``--label <LABEL>``
 ~~~~~~~~~~~~~~~~~~~
@@ -32,17 +80,22 @@ Default: ``default_label``
 
 Directory for default ``{label}_{uuid}.log.gz`` files when wrapping a
 command (created if missing, ignored when ``-o`` is set) and target
-directory for ``ls``, ``show``, and ``fetch``.
+directory for ``ls``, ``show``, ``fetch``, ``verify`` and ``pack``.
 
 ``--receipt <PATH>``
 ~~~~~~~~~~~~~~~~~~~~
 
 Write an atomic, symlink-safe unpacked Cap'n Proto ``RunReceipt``
-(``schema/bless_receipt.capnp``, typically ``\*.capnp.bin``) after the
+(``schema/bless_receipt.capnp``, typically ``*.capnp.bin``) after the
 wrapped command exits and gzip trailers are finalized. Records exit
 code, terminating signal, monotonic duration, Unix peak child RSS
 (``max_rss_kib``), hostname, ``SLURM_*`` allocation metadata, finalized gzip
 paths/sizes/SHA-256 digests, and scrubbed/redacted variable names.
+
+Choose a new name in an existing directory, separate from all log files.
+On Unix, new receipts and gzip files grant access only to the owner.
+The receipt can include arguments and paths. Keep it in a directory you
+control.
 
 ``--scrub-env <VAR>``
 ~~~~~~~~~~~~~~~~~~~~~
@@ -54,8 +107,11 @@ Remove ``VAR`` from the wrapped child process environment (repeatable;
 ~~~~~~~~~~~~~~~~~~~~~~
 
 Keep ``VAR`` in the wrapped child environment while replacing its value
-with ``[REDACTED]`` in captured stdout/stderr logs and receipt arguments
-(repeatable).
+with ``[REDACTED]`` in captured stdout/stderr logs and receipt arguments.
+Repeat the flag for each variable. Empty or unset variables have no effect.
+Bless reads one line at a time. A value containing CR, LF or invalid UTF-8
+stops capture before the command starts. Use ``--scrub-env`` to remove such a
+variable from the child instead.
 
 ``--term-grace-secs <SECS>``
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -159,16 +215,67 @@ Copy the matching gzip.
 - ``-o -``: write gzip bytes to stdout; error if the id matches two
   streams
 
+For a rotated run, omit ``-o`` to copy all parts. The destination filenames
+keep the part numbers. If a part is missing between two others, the
+command fails before copying. Use ``verify`` with the receipt to check the
+final part and the contents as well.
+
 With ``--use-mongodb``, downloads the stored ``gzip_blob`` or streams the
 GridFS object named by ``gzip_blob_id``. Requires ``MONGODB_URI``.
 
 ``receipt <PATH> [--json]``
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Decode a Cap'n Proto ``RunReceipt`` file (``\*.capnp.bin``) under strict
+Decode a Cap'n Proto ``RunReceipt`` file (``*.capnp.bin``) under strict
 bounds (64 KiB frame ceiling, bounded traversal/nesting, zero trailing
 bytes, zero binary-to-JSON fallback) and print key/value TSV fields.
 Pass ``--json`` for an opt-in JSON inspection projection.
+
+``verify PATH`` and ``pack PATH -o FILE``
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Both commands read a binary receipt. A log must be a regular file in
+the receipt directory or in the directory given by ``--dir``. Both commands
+take the basename of each recorded path and check the compressed size
+and SHA-256. They reject duplicate basenames, missing parts, symlinks and
+receipts without local logs. Use ``receipt`` to inspect a run captured
+with ``-o -``.
+
+.. table::
+
+    +--------------------------+------------------------------------------------------+
+    | Option                   | Expected value                                       |
+    +==========================+======================================================+
+    | ``--receipt-sha256 HEX`` | SHA-256 of the original binary frame, in hexadecimal |
+    +--------------------------+------------------------------------------------------+
+    | ``--run-uuid UUID``      | Full capture UUID                                    |
+    +--------------------------+------------------------------------------------------+
+    | ``--job-id ID``          | Slurm job ID                                         |
+    +--------------------------+------------------------------------------------------+
+    | ``--array-job-id ID``    | Parent job of a Slurm array                          |
+    +--------------------------+------------------------------------------------------+
+    | ``--array-task-id ID``   | Task within the array                                |
+    +--------------------------+------------------------------------------------------+
+    | ``--step-id ID``         | Step within a job                                    |
+    +--------------------------+------------------------------------------------------+
+
+Supply any combination of these options. A missing or different value
+fails the check. A trusted digest can identify one particular receipt.
+Neither command checks a signature or consults the scheduler.
+
+``verify`` writes TSV by default. With ``--json`` it prints a single object
+with ``summary_version`` 1, the receipt digest, run UUID, label, job and
+step identifiers, partition, start and end times, duration in milliseconds,
+peak resident memory in KiB, child exit and signal information, and a
+``logs`` array. Each array entry contains ``name``, ``stream``, ``size_bytes`` and
+``sha256``. Unavailable optional values are null. The command omits arguments,
+hostnames and the list of allocated nodes.
+
+``pack`` writes a new gzip-compressed tar archive. It uses only the original
+binary receipt and the verified gzip files. Each member has a single
+filename, mode 0600 and a fixed timestamp. The output must be a new file.
+Extract an archive you trust into an empty directory before running
+``verify`` again. Receipts and archives may contain private information.
 
 MongoDB options
 ---------------
@@ -258,5 +365,12 @@ Exit codes
 ``bless`` passes through the exit code of the wrapped command. If the command
 exits with code 42, ``bless`` exits with code 42.
 
-If ``bless`` itself fails (e.g., cannot create log file), it exits with code 1
-and prints the error to stderr.
+A capture error takes precedence over the child status. The command
+reports the error on stderr and returns 1. Invalid command-line syntax
+returns 2. If a physical output line exceeds 1 MiB before its LF or CRLF
+terminator, the reader omits the entire line, reports the omission and
+keeps draining the pipe. A pipe still held open 250 ms after child exit
+also leaves the capture incomplete. Neither case produces a receipt.
+
+A successful ``verify`` or ``pack`` returns 0 even if the captured command
+failed. Inspect the child's ``exit_code`` separately.

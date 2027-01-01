@@ -1,8 +1,9 @@
+.. Written by meerkat from mongodb-setup.org
+
 =====================
 Store logs in MongoDB
 =====================
 
-    :Author: Rohit Goswami
 
 
 Overview
@@ -18,12 +19,9 @@ Build with MongoDB support
 
 .. code:: bash
 
-    cargo install bless --features mongodb
-    # or, from a checkout:
-    cargo build --release --features mongodb
+    cargo install --locked --path . --features mongodb
 
-The default install (``cargo install bless``) is gzip-only and does not
-include ``--use-mongodb``.
+The ``mongodb`` feature enables ``--use-mongodb`` in this checkout.
 
 Prerequisites
 -------------

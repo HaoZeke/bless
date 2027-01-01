@@ -1,8 +1,9 @@
+.. Written by meerkat from log-format.org
+
 ==========
 Log Format
 ==========
 
-    :Author: Rohit Goswami
 
 
 Default format (``--format=log``)

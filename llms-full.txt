@@ -1,10 +1,1268 @@
-# bless — Full Technical Overview
+# bless
 
-- Documentation: https://bless.rgoswami.me/
-- Repository: https://github.com/HaoZeke/bless
+> A commandline helper to bless development runs.
 
-## Summary
+---
+Title: bless
+Address: https://bless.rgoswami.me/
 
-Rust tool for cryptographic verification and signed artifact blessing.
+#+title: bless
+#+options: toc:nil num:nil
 
-See the documentation site (https://bless.rgoswami.me/) and repository (https://github.com/HaoZeke/bless) for installation, API reference, and usage examples.
+#+attr_rst: :width 280px :alt The logo of bless, a red crab below a bright star
+[[file:../../branding/logo/bless_logo.png]]
+
+CLI logging helper for repeated runs with metadata tracking.
+
+=bless= wraps any command, captures stdout/stderr with timestamps, and stores
+the output as compressed gzip logs. Optionally stores logs in MongoDB or streams
+them to a central server via Cap'n Proto RPC.
+
+#+begin_export rst
+.. toctree::
+   :maxdepth: 2
+   :caption: Tutorials
+
+   tutorials/quickstart
+
+.. toctree::
+   :maxdepth: 2
+   :caption: How-to guides
+
+   howto/verify-a-run
+   howto/mongodb-setup
+   howto/serve-mode
+
+.. toctree::
+   :maxdepth: 2
+   :caption: Reference
+
+   reference/cli
+   reference/log-format
+   reference/capnp-schema
+
+.. toctree::
+   :maxdepth: 2
+   :caption: Development
+
+   contributing/index
+   changelog
+#+end_export
+
+---
+Title: Changelog
+Address: https://bless.rgoswami.me/changelog.html
+
+---
+orphan: true
+---
+
+% Written by meerkat from CHANGELOG.md
+
+# Changelog
+All notable changes to this project will be documented in this file. See [conventional commits](https://www.conventionalcommits.org/) for commit guidelines.
+
+
+## v0.5.0 - 2026-12-29
+### Enhancements
+- Cap'n Proto-first `--receipt PATH` writing atomic, symlink-safe binary `RunReceipt` (`schema/bless_receipt.capnp`, `@0xc44a417484848b35;`) with run UUID, monotonic duration, exit code, terminating signal, Unix `getrusage(RUSAGE_CHILDREN)` peak RSS (`max_rss_kib`), hostname, `SLURM_*` allocation metadata, streaming FIPS 180-4 SHA-256 digests of finalized gzip logs, and scrubbed/redacted variable names
+- `bless receipt PATH [--json]` subcommand decoding binary receipts under strict `CAPNP-01` bounds (64 KiB cap, traversal/nesting limits, trailing-byte rejection, zero binary-to-JSON fallback) with opt-in JSON inspection projection
+- Global `--dir DIR` targeting default `{label}_{uuid}.log.gz` output and `ls`/`show`/`fetch` queries
+- `--scrub-env VAR` (strip from child env alongside `MONGODB_URI`) and `--redact-env VAR` (keep in child env, redact values as `[REDACTED]` in logs and receipts)
+- Graceful Slurm `SIGTERM` (and `SIGINT`) forwarding to child process groups with configurable `--term-grace-secs` (default 10s), pipe drain, gzip finalization, and receipt write
+### CI
+- Install `capnproto` in default Linux and macOS CI checks for unconditional `schema/bless_receipt.capnp` compilation
+### Documentation
+- Document `schema/bless_receipt.capnp`, `--receipt`, `bless receipt`, `--dir`, `--scrub-env`, `--redact-env`, and `--term-grace-secs`
+
+
+## v0.4.3 - 2026-12-19
+### Security
+- Harden filesystem writes, symlink guards, UTF-8 parsing, and child process environment isolation.
+### CI
+- Clippy and test `--features mongodb,serve` on check-serve; MSRV cargo check `--features mongodb,serve`
+
+
+## v0.4.2 - 2026-12-08
+### CI
+- Use `pixi-version: latest` in `ci_docs.yml` to support `pixi.lock` v7 for GitHub Pages deployment.
+- - -
+## v0.4.0 - 2026-08-11
+### Enhancements
+- `bless ls`, `bless show <id>`, and `bless fetch <id>` query local gzip runs; `--use-mongodb` queries `bless.commands`
+### Bugfixes
+- Combined `--use-mongodb` gzip archives TRACE through ERROR; drop the Info|Warn-only filter
+- Serve session gzip uses `[rfc3339 LEVEL] message`; listSessions sets duration and exitCode and lists closed sessions
+### Documentation
+- CLI reference and README cover the query subcommands
+### CI
+- Clippy and test `--features mongodb,serve` on check-serve; MSRV cargo check `--features mongodb,serve`
+
+
+## v0.3.0 - 2026-08-11
+### Breaking
+- Default `cargo install bless` is gzip-only; `--use-mongodb` requires `--features mongodb`
+- Crate is a CLI, not a stable library; only `run`, `BlessError`, and `runner` stay public
+### Bugfixes
+- Close the remote session if logger, persist, or run fails after `--remote` connect
+- Close the remote session even if the final writeBatch fails
+- Drop RemoteSession close handle without `let _ =` on the JoinHandle (clippy -D warnings)
+- `--serve :port` binds `127.0.0.1`, not `0.0.0.0`
+- Sanitize session label/uuid; finish the gzip and evict the session on close
+- Drop unused BlessError::CommandFailed; command failures are exit codes, not errors
+- Print a bless error's source when Display does not already include it
+- Recover gzip log and flush from a poisoned encoder mutex instead of panicking
+- Stream GridFS uploads from disk instead of buffering the gzip in memory
+- Split gzip names insert `_stdout`/`_stderr` before the extension so `-o build_log.gz` no longer collapses both streams
+- Stdout gzip keeps Info and Trace only; Warn and Error go to the stderr gzip
+- `-o -` writes no gzip files, with or without `--split`
+- Start TRACE (label/uuid) is emitted from setup_logger on every logging path
+- Mongo persist uploads the gzip files the logger opened; `--use-mongodb -o -` is a config error
+- `--use-mongodb --split` stores one document per stream (`stream: stdout|stderr`); combined runs write `stream: ""`
+- Persist to `bless.commands` by default; `--db`/`--collection` or `MONGODB_DB`/`MONGODB_COLLECTION` override
+- Do not list all databases on persist
+### Refactoring
+- Hide `cli`, `db`, `logger`, `rpc`, `serve`, `storage_backends`, and generated `bless_log_capnp`
+### Enhancements
+- Optional `mongodb` feature gates the MongoDB client, `--use-mongodb`, and related flags
+- `--serve ADDR` runs the server without a dummy command
+- `--remote ADDR` streams logs via capnp; `--local` keeps a gzip
+- Unique compound index on `(run_uuid, stream)` and non-unique index on `(label, start_time)` after connect
+- get_db_gzip.py downloads GridFS blobs when storage is gridfs or gzip_blob_id is set
+### Documentation
+- Install and MongoDB howto require `--features mongodb` for `--use-mongodb`
+- Drop public cf-ci references; use generic log-filtering examples
+- Align Sphinx/orgmode setup so RST is generated, not committed
+- Site chrome: inline logo, author link, TurtleTech footer
+- Analytics: Plausible to Umami, plus Antics tracker; closed-path TurtleTech SVG
+### CI
+- Test the optional `mongodb` feature on the default job (`clippy`/`test --features mongodb --locked`)
+- Release workflow for Zenodo DOI minting
+- Docs deploy path, write permissions, and CNAME for GitHub Pages
+- MSRV 1.74 cargo check --locked (default, --features serve, and --features mongodb)
+- cargo test --locked on the default matrix; cargo test --locked --features serve
+- contents: read on the CI workflow; apt-get update before capnproto
+
+
+## v0.2.0 - 2026-03-08
+### Breaking
+- Clap 4 requires `--` before the wrapped command (`bless [OPTIONS] -- COMMAND [ARGS...]`)
+### Bugfixes
+- Exit code passthrough: bless now returns the wrapped command's exit code (closes #7)
+- Version string from env!("CARGO_PKG_VERSION") instead of hardcoded (closes #26)
+- Graceful error handling in gzip writer (no panics on write/flush failures)
+- Proper error types via BlessError (thiserror) replacing io::Error mapping
+### Enhancements
+- `--no-timestamp` flag for clean stdout output, useful for piping to cf-ci
+- `--format=jsonl` output mode for structured JSON lines on stdout
+- `-o, --output` flag for explicit output path; `-o -` for stdout only (closes #25)
+- `--split` flag for separate stdout/stderr gzip files (closes #20)
+- Signal forwarding: ctrl-c kills the child process (closes #23)
+- Serve mode (feature-gated): capnp RPC log aggregation server (closes #22)
+### Refactoring
+- Migrated clap 3 (builder API) to clap 4 (derive API)
+- Switched to tokio::process::Command (native async, no spawn_blocking)
+- Introduced BlessError enum (thiserror) for typed error handling
+- main() returns ExitCode instead of process::exit() for clean shutdown
+- Removed unused dependencies: wild, async-trait
+### Documentation
+- Sphinx documentation site with Shibuya theme (Diataxis structure) (closes #3, #4)
+- Tutorial, how-to guides (cf-ci, MongoDB, serve), reference docs
+- Contributing guide with project structure
+### CI
+- GitHub Actions: cargo test + clippy + fmt on ubuntu + macos (closes #13)
+- Serve feature validation with capnpc
+- Documentation build and deploy to GitHub Pages
+### Tests
+- Rewrote test suite to exercise run_command directly
+- Added CLI parsing tests via clap try_parse_from
+- Exit code passthrough test
+
+
+
+## v0.1.1 - 2025-07-20
+### Maintenance
+- Bump patch - (aca7dbe) - HaoZeke
+- Rework name for crates - (ded4f97) - HaoZeke
+
+
+
+## v0.1.0 - 2025-07-20
+### Bugfixes
+- Store outputs for failing commands - (917763f) - HaoZeke
+### Buildsystem
+- Add deps for timestamping - (5d19e31) - HaoZeke
+### Documentation
+- Add a minor comment on conventions - (299babd) - HaoZeke
+- Regenerate from org - (cf501c3) - HaoZeke
+- Add more details about the mongodb backend - (88b2960) - HaoZeke
+- Update details - (622c42f) - HaoZeke
+- Add generated readme - (a085b70) - HaoZeke
+- Add some information on using mongo - (dad3a24) - HaoZeke
+- Add details on included components - (f13d483) - HaoZeke
+### Enhancements
+- Add a small helper script - (faeff03) - HaoZeke
+- Timestamp mongodb entries - (1654339) - HaoZeke
+- Cleanup logger, enforce design - (bfa24e9) - HaoZeke
+- Cleanup, use a struct for keywords - (273212d) - HaoZeke
+- Reimplement mongodb backend - (e50ccba) - HaoZeke
+- Add start and end time - (ed3f564) - HaoZeke
+- Real-time command outputCloses gh-16.Closes gh-14. - (abec80c) - HaoZeke
+- Use fern for handling log data - (c9c6971) - HaoZeke
+- Ensure mpirun works alright - (f65d33f) - HaoZeke
+- Modular design and use actual data - (68483dd) - HaoZeke
+- Basic first pass at insertion into MongoDB - (bffcb21) - HaoZeke
+- Switch to async - (69c9567) - HaoZeke
+- Refactor into modules - (820063d) - HaoZeke
+- Simpler and safer with duct - (330a750) - HaoZeke
+- Start with a baseline implementation - (d558c13) - HaoZeke
+### Maintenance
+- Prep for release - (46d3051) - HaoZeke
+- Add a baseline cocogitto config - (5705178) - HaoZeke
+- Publicize and restructure for tests - (5786e42) - HaoZeke
+- Prevent double timestamping files - (f8bec97) - HaoZeke
+- Finish cleanup - (0499f4b) - HaoZeke
+- Implement warn and error correctly - (7091b55) - HaoZeke
+- Add back file information - (e9a5b3b) - HaoZeke
+- Bump version - (e9effdb) - HaoZeke
+- Use fern, disable FileStorage for now - (1ce5f8e) - HaoZeke
+- Try using more packages - (46fd37c) - HaoZeke
+- Refactor into files for DB - (745743f) - HaoZeke
+- First attempt at a mongod connection - (d18cb9b) - HaoZeke
+- Actually call finish - (bfd574d) - HaoZeke
+- Add tokio for eventual mongod stuff - (5588e78) - HaoZeke
+- Minor cleanup - (07f4020) - HaoZeke
+- Add wild for better globs - (efa59a3) - HaoZeke
+### Project
+- Initialize with defaults - (f70f8af) - HaoZeke
+### Tests
+- Rework for new structure - (1116f62) - HaoZeke
+- Add basic ones for gh-7 - (565c62f) - HaoZeke
+
+
+
+Changelog generated by [cocogitto](https://github.com/cocogitto/cocogitto).
+
+---
+Title: Contributing
+Address: https://bless.rgoswami.me/contributing/index.html
+
+#+title: Contributing
+#+author: Rohit Goswami
+
+* Development setup
+
+#+begin_src bash
+git clone https://github.com/HaoZeke/bless
+cd bless
+cargo build
+cargo test
+#+end_src
+
+For MongoDB persist development:
+
+#+begin_src bash
+cargo build --features mongodb
+cargo test --features mongodb
+#+end_src
+
+For serve mode development:
+
+#+begin_src bash
+cargo build --features serve
+#+end_src
+
+This requires =capnpc= (Cap'n Proto compiler) to be installed.
+
+* Running checks
+
+#+begin_src bash
+cargo fmt --check
+cargo clippy -- -D warnings
+cargo test
+cargo clippy --features mongodb -- -D warnings
+cargo test --features mongodb
+#+end_src
+
+* Project structure
+
+#+begin_example
+src/
+  main.rs           -- Thin binary: parse Cli, print errors, bless::run
+  lib.rs            -- run() entry, crate-private modules
+  cli.rs            -- Clap derive CLI definition
+  query.rs          -- ls / show / fetch (local gzip; Mongo when featured)
+  error.rs          -- BlessError enum (thiserror)
+  runner.rs         -- Async command execution (tokio::process)
+  logger.rs         -- Fern logger setup with format options
+  db.rs             -- (feature = "mongodb") MongoDB client setup
+  storage_backends/
+    gzip.rs         -- GzipLogWrapper (log::Log impl)
+    mongodb.rs      -- (feature = "mongodb") MongoDB blob storage
+  rpc/              -- (feature = "serve")
+    mod.rs
+    server.rs       -- BlessServer + LogSink impls
+    client.rs       -- RemoteLogger
+  serve.rs          -- TCP accept loop for serve mode
+schema/
+  bless_log.capnp   -- Cap'n Proto schema
+build.rs            -- capnpc compilation (feature-gated)
+tests/
+  runner.rs         -- Integration tests
+#+end_example
+
+* Commit conventions
+
+Commits follow the conventional commits format:
+
+- =feat:= new features
+- =fix:= bug fixes
+- =refactor:= code restructuring
+- =docs:= documentation changes
+- =test:= test changes
+- =chore:= maintenance
+
+* Building documentation
+
+The manual is written in Org files under =docs/orgmode=.
+This command builds it into =docs/build=:
+
+#+begin_src bash
+pixi run -e docs docbld
+#+end_src
+
+---
+Title: Store logs in MongoDB
+Address: https://bless.rgoswami.me/howto/mongodb-setup.html
+
+#+title: Store logs in MongoDB
+#+author: Rohit Goswami
+
+* Overview
+
+=bless= can store compressed log blobs in MongoDB alongside metadata
+(command, duration, timestamps, label, =run_uuid=).
+
+Requires building with the =mongodb= feature.
+
+* Build with MongoDB support
+
+#+begin_src bash
+cargo install --locked --path . --features mongodb
+#+end_src
+
+The =mongodb= feature enables =--use-mongodb= in this checkout.
+
+* Prerequisites
+
+A running MongoDB instance. Set the connection URI:
+
+#+begin_src bash
+export MONGODB_URI="mongodb://localhost:27017"
+#+end_src
+
+* Usage
+
+#+begin_src bash
+bless --use-mongodb --label nightly-build -- make test
+#+end_src
+
+This:
+
+1. Runs the command with logging as usual
+2. Connects to MongoDB
+3. Stores each gzip the logger opened, plus metadata, in the
+   =bless.commands= collection
+
+Override the destination with =--db= / =--collection= or
+=MONGODB_DB= / =MONGODB_COLLECTION=.
+
+Persist uploads the gzip files the logger opened, not a reconstructed
+={label}_{uuid}.log.gz= name. =--use-mongodb= with =-o -= is a config
+error: stdout-only mode writes no gzip to upload.
+
+=--use-mongodb --split= inserts one document per stream. Both share
+=run_uuid=; =stream= is ="stdout"= or ="stderr"=. Combined runs write
+=stream= as an empty string. A unique compound index on
+=(run_uuid, stream)= allows both documents; =(label, start_time)= is a
+non-unique index.
+
+* Querying stored runs
+
+#+begin_src bash
+MONGODB_URI="mongodb://localhost:27017/" bless ls --use-mongodb
+MONGODB_URI="mongodb://localhost:27017/" bless show <uuid-or-prefix> --use-mongodb
+MONGODB_URI="mongodb://localhost:27017/" bless fetch <uuid-or-prefix> --use-mongodb -o run.log.gz
+#+end_src
+
+=ls= prints =run_uuid=, =label=, =stream=, =storage=, =size_bytes=, and
+=start_time=. =fetch= writes the embedded =gzip_blob= or streams the
+GridFS object; it does not call =scripts/get_db_gzip.py=.
+
+Inspect with =mongosh= as well:
+
+#+begin_src bash
+mongosh --eval 'db.getSiblingDB("bless").commands.find({label: "nightly-build"}).sort({start_time: -1}).limit(5)'
+#+end_src
+
+* Gzip contents with =--use-mongodb=
+
+Without =--split=, the gzip persisted to MongoDB is the same combined
+file as a local run: =TRACE=, =DEBUG=, =INFO=, =WARN=, and =ERROR=.
+
+With =--split=, the stdout gzip is =INFO= and =TRACE=, the stderr gzip
+is =WARN= and =ERROR=, and both documents are stored.
+
+* How the blob is stored
+
+Logs at or under 15 MiB are embedded as BSON Binary (=~gzip_blob=) on the
+metadata document. Larger logs, or any log when =--force-gridfs= is set, are
+streamed into GridFS. The metadata document then stores =storage: "gridfs"=
+and =gzip_blob_id= instead of the bytes.
+
+* Extracting a stored log
+
+#+begin_src bash
+python scripts/get_db_gzip.py \
+  --db-name bless \
+  --collection-name commands \
+  --query-field label \
+  --query-value nightly-build \
+  --output-file nightly-build.log.gz
+#+end_src
+
+The helper follows =storage= / =gzip_blob_id= to GridFS and otherwise reads
+the embedded =gzip_blob=.
+
+---
+Title: Stream logs to a central server
+Address: https://bless.rgoswami.me/howto/serve-mode.html
+
+#+title: Stream logs to a central server
+#+author: Rohit Goswami
+
+* Overview
+
+Serve mode lets multiple =bless= clients stream logs to a central server via
+Cap'n Proto RPC. The server writes per-session gzip files and maintains an index.
+
+Requires building with the =serve= feature.
+
+* Build with serve support
+
+#+begin_src bash
+cargo install --locked --path . --features serve
+#+end_src
+
+* Start the server
+
+#+begin_src bash
+bless --serve :5678
+#+end_src
+
+=:5678= binds =127.0.0.1:5678=. The RPC client uses plain TCP. Keep the
+endpoint on loopback or use a protected connection between trusted peers.
+
+Session data is stored under =$XDG_DATA_HOME/bless/sessions/= (or
+=$HOME/.local/share/bless/sessions/=). If neither variable is set, the
+server uses =.bless_sessions= in the working directory.
+
+* Stream from a client
+
+#+begin_src bash
+bless --remote :5678 --label ci-build -- make test
+#+end_src
+
+=:5678= connects to =127.0.0.1:5678=. Without =--local= (and without
+=-o=) no local gzip is written.
+
+To also keep a local gzip file:
+
+#+begin_src bash
+bless --remote :5678 --local --label ci-build -- make test
+#+end_src
+
+* Session files
+
+Each session writes ={label}_{uuid}.log.gz= under the data directory.
+The server appends one JSON object per closed session to a shared
+=index.json= in that directory.
+
+The client buffers at most 4096 waiting records and 8 MiB of message
+data. A batch in flight has already left that queue. A full queue, a
+failed write or a failed close makes capture fail. Each RPC request has
+a 30 second timeout. The client attempts to close the session even if
+a batch failed. A disconnected client can leave a partial gzip file.
+The server indexes a session only after the gzip trailer reaches disk.
+
+* Architecture
+
+#+begin_example
+client                     server
+  |                          |
+  |-- openSession(meta) ---->|
+  |<---- LogSink capability -|
+  |                          |
+  |-- writeBatch(lines) ---->|  (flushed every 100ms)
+  |-- writeBatch(lines) ---->|
+  |                          |
+  |-- close(exit, dur) ----->|  (finalizes gzip, writes index)
+#+end_example
+
+---
+Title: Check a run after moving its logs
+Address: https://bless.rgoswami.me/howto/verify-a-run.html
+
+#+title: Check a run after moving its logs
+#+author: Rohit Goswami
+
+A log can move to another machine after a job exits. The binary receipt
+records the original paths, the size of each gzip file and the SHA-256
+of its compressed bytes. Keep the receipt, the logs and the expected
+receipt digest under separate controls when the check needs an independent
+source of trust.
+
+* Capture a run
+
+This example creates two streams. Each invocation gets a fresh directory
+and a new receipt name. The command writes one line to each stream.
+
+#+begin_src bash
+run=$(mktemp -d)
+bless --label solve --dir "$run" --split \
+  --receipt "$run/solve.capnp.bin" \
+  -- sh -c 'echo started; echo warning >&2'
+bless verify "$run/solve.capnp.bin" --json
+#+end_src
+
+Read =exit_code= in the result. A child that exits with 7 can have a
+complete, verifiable log. The capture command returns 7. A successful
+check returns 0.
+
+The receipt can contain arguments, paths, the host name and allocation
+details. Protect it and any archive you make from it. Use =--scrub-env=
+to remove a variable from the child or =--redact-env= to mask its exact
+single-line UTF-8 value in captured text. Avoid passing private data as arguments.
+
+* Check the identity of a batch job
+
+A scheduler or an independent service can keep the job ID and the digest
+of the original binary receipt. Set =JOB_ID= and =RECEIPT_SHA256= from
+that record. For an array job, also match the array, task and step.
+
+#+begin_src bash
+bless verify "$run/solve.capnp.bin" --json \
+  --receipt-sha256 "$RECEIPT_SHA256" --job-id "$JOB_ID" \
+  --array-job-id "$ARRAY_JOB_ID" --array-task-id "$TASK_ID" --step-id "$STEP_ID"
+#+end_src
+
+For an ordinary job omit the array options. Use =--run-uuid= to distinguish
+two invocations within the same step. The values inside a receipt come
+from the process that captured it. Check any signature and the identity of
+the signer independently. A digest taken from the same untrusted directory
+cannot authenticate the run.
+
+* Transfer the run
+
+This example uses a fresh archive name and extracts the archive created by
+the preceding command. For a pinned check, pass the same =--receipt-sha256=
+value to both =pack= and =verify=.
+
+#+begin_src bash
+bless pack "$run/solve.capnp.bin" -o "$run/solve.tar.gz"
+dest=$(mktemp -d)
+tar -xzf "$run/solve.tar.gz" -C "$dest"
+bless verify "$dest/solve.capnp.bin" --json
+#+end_src
+
+The archive contains the original binary receipt and just the gzip files
+it lists. Each entry uses its basename. The writer hashes the bytes sent
+to the archive and publishes it only after the checks pass. Files in the
+same directory that the receipt does not list stay behind.
+
+When the logs and the receipt live in different directories, give
+=--dir= the directory containing the logs. The reader never follows a
+recorded path to another directory. A missing log, a duplicate basename,
+a symlink in place of a file or a changed digest fails the check.
+
+* Keep a long run manageable
+
+#+begin_src bash
+bless --dir "$run" --label long --rotate-bytes 67108864 \
+  --receipt "$run/long.capnp.bin" -- ./solver
+bless --dir "$run" ls
+#+end_src
+
+The limit counts formatted bytes before compression, separately for each
+stream. A record stays in one part even when it exceeds the rotation
+threshold. The first file keeps its name. Later parts end in
+=.part000002.log.gz=, =.part000003.log.gz= and so on. Each part opens
+independently with a gzip reader. A receipt lists the parts in order
+within each stream.
+
+The receipt must fit the size and traversal limits of the reader. A very
+small threshold can produce too many part names to fit. In that case the
+logs remain available and capture reports the error. Choose a larger
+threshold for the next attempt.
+
+---
+Title: Cap’n Proto Schema
+Address: https://bless.rgoswami.me/reference/capnp-schema.html
+
+#+title: Cap'n Proto Schema
+#+author: Rohit Goswami
+
+* Overview
+
+~bless~ owns two Cap'n Proto schemas:
+
+- =schema/bless_receipt.capnp= (unconditional) -- canonical binary
+  =RunReceipt= written by =--receipt PATH= and decoded by
+  =bless receipt PATH=.
+- =schema/bless_log.capnp= (=--features serve=) -- serve mode RPC
+  protocol using the capability pattern: clients open a session and
+  receive a =LogSink= capability scoped to that session.
+
+* RunReceipt schema (=schema/bless_receipt.capnp=)
+
+File ID: =@0xc44a417484848b35;= (=receiptSchemaVersion = 1=).
+
+Every reader enforces a 64 KiB frame ceiling, explicit Cap'n Proto
+traversal (=4096= words) and nesting (=8=) limits, zero trailing bytes,
+non-unset =StreamKind=, 32-byte FIPS 180-4 SHA-256 digests, and zero
+binary-to-JSON fallback.
+
+** StreamKind (enum)
+
+| Value | Name     | Notes                                 |
+|-------+----------+---------------------------------------|
+|     0 | unset    | Reserved zero value; rejected by readers |
+|     1 | combined | Single combined gzip log              |
+|     2 | stdout   | Split stdout gzip log                 |
+|     3 | stderr   | Split stderr gzip log                 |
+
+** LogArtifact
+
+| Field     | Type       | Description                                 |
+|-----------+------------+---------------------------------------------|
+| stream    | StreamKind | Stream kind (=combined=, =stdout=, =stderr=) |
+| path      | Text       | Finalized gzip file path                    |
+| sizeBytes | UInt64     | Finalized gzip file size in bytes           |
+| sha256    | Data       | Raw 32-byte FIPS 180-4 SHA-256 digest       |
+
+A rotated stream has one =LogArtifact= per part, in part order.
+The first path uses the original filename. Later paths carry the part
+number. The size and digest cover each complete gzip file, including the
+header and trailer. The frame size and traversal limits also apply to the
+whole list of parts.
+
+** SlurmMeta
+
+Present when at least one =SLURM_*= variable is set in the environment.
+
+| Field       | Type | Source environment variable               |
+|-------------+------+-------------------------------------------|
+| jobId       | Text | =SLURM_JOB_ID=                            |
+| arrayJobId  | Text | =SLURM_ARRAY_JOB_ID=                      |
+| arrayTaskId | Text | =SLURM_ARRAY_TASK_ID=                     |
+| stepId      | Text | =SLURM_STEP_ID=                           |
+| jobName     | Text | =SLURM_JOB_NAME=                          |
+| partition   | Text | =SLURM_JOB_PARTITION=                     |
+| nodelist    | Text | =SLURM_JOB_NODELIST= / =SLURM_NODELIST=   |
+| cpusPerTask | Text | =SLURM_CPUS_PER_TASK=                     |
+| memPerNode  | Text | =SLURM_MEM_PER_NODE=                      |
+| clusterName | Text | =SLURM_CLUSTER_NAME=                      |
+
+** RunReceipt
+
+| Field           | Type              | Description                                       |
+|-----------------+-------------------+---------------------------------------------------|
+| schemaVersion   | UInt32            | Must equal =1=                                    |
+| runUuid         | Text              | Run UUID                                          |
+| label           | Text              | Run label                                         |
+| command         | Text              | Command executable (redacted if matching secrets) |
+| args            | List(Text)        | Command arguments (redacted if matching secrets)  |
+| hostname        | Text              | Execution hostname                                |
+| startedAt       | Text              | RFC3339 start timestamp                           |
+| finishedAt      | Text              | RFC3339 finish timestamp                          |
+| durationMs      | UInt64            | Monotonic elapsed duration in milliseconds        |
+| exitCode        | UInt8             | Passed-through exit code (=128 + sig= on signal)  |
+| hasSignal       | Bool              | True when terminated by a POSIX signal            |
+| signal          | UInt32            | Terminating POSIX signal number (0 if unset)      |
+| hasMaxRssKib    | Bool              | True when =getrusage(RUSAGE_CHILDREN)= succeeded  |
+| maxRssKib       | UInt64            | Peak child resident set size in KiB               |
+| signaledByBless | Bool              | True when =bless= forwarded SIGINT or SIGTERM     |
+| slurm           | SlurmMeta         | Optional Slurm allocation metadata                |
+| logs            | List(LogArtifact) | Finalized gzip artifacts with SHA-256 digests     |
+| scrubbedEnv     | List(Text)        | Variable names removed from child environment     |
+| redactedEnv     | List(Text)        | Variable names redacted from captured output      |
+
+* Serve mode RPC schema (=schema/bless_log.capnp=)
+
+** LogLine
+
+A single log line with timestamp, level, and message.
+
+| Field     | Type   | Description               |
+|-----------+--------+---------------------------|
+| timestamp | Float64 | Unix epoch seconds (f64) |
+| level     | Level  | Log level enum            |
+| message   | Text   | The log message           |
+
+** Level (enum)
+
+| Value | Name  |
+|-------+-------|
+|     0 | trace |
+|     1 | debug |
+|     2 | info  |
+|     3 | warn  |
+|     4 | error |
+
+** SessionMeta
+
+Metadata sent when opening a session.
+
+| Field     | Type    | Description              |
+|-----------+---------+--------------------------|
+| label     | Text    | Run label                |
+| uuid      | Text    | Run UUID                 |
+| command   | Text    | Command name             |
+| args      | Text    | Command arguments        |
+| hostname  | Text    | Client hostname          |
+| startTime | Float64 | Unix epoch start time    |
+
+** SessionSummary
+
+Returned by =listSessions=.
+
+| Field     | Type   | Description              |
+|-----------+--------+--------------------------|
+| uuid      | Text   | Run UUID                 |
+| label     | Text   | Run label                |
+| command   | Text   | Command name             |
+| duration  | Text   | Human-readable duration  |
+| lineCount | UInt64 | Total lines logged       |
+| exitCode  | Int32  | Command exit code        |
+
+* Interfaces
+
+** BlessServer
+
+| Method       | Parameters           | Returns            |
+|--------------+----------------------+--------------------|
+| openSession  | meta: SessionMeta    | sink: LogSink      |
+| listSessions | limit: UInt32        | sessions: List(SessionSummary) |
+
+** LogSink
+
+| Method     | Parameters              | Returns |
+|------------+-------------------------+---------|
+| writeBatch | lines: List(LogLine)    | void    |
+| close      | exitCode: Int32, duration: Text | void |
+
+* Data flow
+
+1. Client connects to server via TCP
+2. Client calls =openSession= with metadata
+3. Server creates gzip file, returns =LogSink= capability
+4. Client sends log lines in batches via =writeBatch=
+5. Client calls =close= with exit code and duration
+6. Server finalizes gzip file and writes to index
+
+---
+Title: CLI Reference
+Address: https://bless.rgoswami.me/reference/cli.html
+
+#+title: CLI Reference
+#+author: Rohit Goswami
+
+* Synopsis
+
+#+begin_example
+bless [OPTIONS] -- COMMAND [ARGS...]
+bless --serve ADDR
+bless [--dir DIR] ls
+bless [--dir DIR] show <id>
+bless [--dir DIR] fetch <id> [-o PATH]
+bless receipt <PATH> [--json]
+bless [--dir DIR] verify <PATH> [--json] [CHECKS]
+bless [--dir DIR] pack <PATH> -o <FILE> [CHECKS]
+#+end_example
+
+* Options
+
+** =--config PATH=
+
+Read a single UTF-8 JSON object from the named regular file, up to 64 KiB.
+The command reads no configuration file by default. It rejects duplicate
+or unknown fields, trailing content and a symlink in place of the file.
+
+#+begin_src json
+{
+  "label": "compile",
+  "dir": "logs",
+  "cwd": "src",
+  "format": "jsonl",
+  "split": true,
+  "no_timestamp": false,
+  "rotate_bytes": 67108864,
+  "term_grace_secs": 30,
+  "scrub_env": ["BUILD_PASSWORD"],
+  "redact_env": ["BUILD_TOKEN"]
+}
+#+end_src
+
+These are all the supported keys. Omit any key to use the usual default.
+Values supplied for =label=, =dir=, =cwd=, =format=, =rotate_bytes= and
+=term_grace_secs= on the command line take precedence. Either source can
+enable =split= or =no_timestamp=. Both lists of variable names apply.
+The program and its arguments come from the command line.
+
+** =--cwd DIR=
+
+Start the child in this directory. Resolve relative paths from the
+directory where you invoke =bless=. The log and receipt paths stay
+relative to that directory even when the child changes directories.
+
+** =--rotate-bytes BYTES=
+
+Start another local gzip file when the next formatted record would take
+the current file over this many uncompressed bytes. The threshold must be
+positive. A single large record can exceed it. Each stream rotates on its
+own. The first part keeps its name and later parts use =.part000002.log.gz=
+and successive numbers. Use this option for local capture. MongoDB stores
+one object per stream. See [[file:../howto/verify-a-run.org][the transfer guide]] for a worked example.
+
+** =--label <LABEL>=
+
+Label for the run. Used in the output filename and MongoDB metadata.
+
+Default: =default_label=
+
+** =--dir <DIR>=
+
+Directory for default ={label}_{uuid}.log.gz= files when wrapping a
+command (created if missing, ignored when =-o= is set) and target
+directory for =ls=, =show=, =fetch=, =verify= and =pack=.
+
+** =--receipt <PATH>=
+
+Write an atomic, symlink-safe unpacked Cap'n Proto =RunReceipt=
+(=schema/bless_receipt.capnp=, typically =*.capnp.bin=) after the
+wrapped command exits and gzip trailers are finalized. Records exit
+code, terminating signal, monotonic duration, Unix peak child RSS
+(=max_rss_kib=), hostname, =SLURM_*= allocation metadata, finalized gzip
+paths/sizes/SHA-256 digests, and scrubbed/redacted variable names.
+
+Choose a new name in an existing directory, separate from all log files.
+On Unix, new receipts and gzip files grant access only to the owner.
+The receipt can include arguments and paths. Keep it in a directory you
+control.
+
+** =--scrub-env <VAR>=
+
+Remove =VAR= from the wrapped child process environment (repeatable;
+=MONGODB_URI= is always scrubbed).
+
+** =--redact-env <VAR>=
+
+Keep =VAR= in the wrapped child environment while replacing its value
+with =[REDACTED]= in captured stdout/stderr logs and receipt arguments.
+Repeat the flag for each variable. Empty or unset variables have no effect.
+Bless reads one line at a time. A value containing CR, LF or invalid UTF-8
+stops capture before the command starts. Use =--scrub-env= to remove such a
+variable from the child instead.
+
+** =--term-grace-secs <SECS>=
+
+Seconds to wait after forwarding =SIGTERM= to the wrapped child process
+group before escalating to =SIGKILL=. Default: =10=. After child exit,
+=bless= drains remaining pipes, finalizes gzip trailers, writes any
+=--receipt=, and exits with the child status.
+
+** =--no-timestamp=
+
+Omit timestamps from stdout when =--format=log= (the default). JSONL
+stdout always includes =ts=. The gzip file still includes full
+timestamps.
+
+Useful for piping =--format=log= output to downstream tools that expect
+clean lines.
+
+** =--format <FORMAT>=
+
+Output format for stdout. Values:
+
+- =log= (default): =[TIMESTAMP LEVEL] message=
+- =jsonl=: ={"ts":"...","level":"INFO","msg":"..."}=
+
+The gzip file always uses the =log= format regardless of this setting.
+
+** =-o, --output <PATH>=
+
+Output file path. Defaults to ={label}_{uuid}.log.gz= in the current directory.
+
+Special values:
+- =-=: skip file output entirely (stdout only)
+
+Any other path is gzip-compressed, including names that do not end in
+=.gz=. There is no plain-text file backend.
+
+** =--split=
+
+Write separate gzip files for stdout and stderr:
+
+- ={label}_{uuid}_stdout.log.gz= -- INFO and TRACE
+- ={label}_{uuid}_stderr.log.gz= -- WARN and ERROR
+
+=--split= is ignored when =-o -= (stdout only, no gzip files). A custom
+=-o= path inserts =_stdout= / =_stderr= before the extension
+(=build_log.gz= becomes =build_log_stdout.log.gz=).
+
+** =--version=
+
+Print version and exit.
+
+* Query subcommands
+
+These inspect existing runs. They do not require =--= or a wrapped
+command. =<id>= is a full =run_uuid= or a unique prefix. If the prefix
+matches more than one uuid, the command exits with an error.
+
+** =ls=
+
+List gzip files in the current directory whose names look like
+={label}_{uuid}.log.gz= or the split pair
+={label}_{uuid}_stdout.log.gz= / ={label}_{uuid}_stderr.log.gz=.
+
+Prints =uuid=, =label=, =stream= (or =-=), =path=, and =size=.
+
+With =--use-mongodb= (requires =--features mongodb=), lists documents
+in =bless.commands= (or =--db= / =--collection=) and prints
+=run_uuid=, =label=, =stream=, =storage=, =size_bytes=, and
+=start_time=.
+
+** =show <id>=
+
+Print the =ls= fields for matching files, plus the file mtime. Mongo
+=show= prints the Mongo =ls= columns for the matching documents.
+
+** =fetch <id>=
+
+Copy the matching gzip.
+
+- Default destination: ={uuid}.log.gz=
+- Split run (two matches): ={uuid}_stdout.log.gz= and
+  ={uuid}_stderr.log.gz=
+- =-o PATH=: write that single file; error if the id matches two
+  streams
+- =-o -=: write gzip bytes to stdout; error if the id matches two
+  streams
+
+For a rotated run, omit =-o= to copy all parts. The destination filenames
+keep the part numbers. If a part is missing between two others, the
+command fails before copying. Use =verify= with the receipt to check the
+final part and the contents as well.
+
+With =--use-mongodb=, downloads the stored =gzip_blob= or streams the
+GridFS object named by =gzip_blob_id=. Requires =MONGODB_URI=.
+
+** =receipt <PATH> [--json]=
+
+Decode a Cap'n Proto =RunReceipt= file (=*.capnp.bin=) under strict
+bounds (64 KiB frame ceiling, bounded traversal/nesting, zero trailing
+bytes, zero binary-to-JSON fallback) and print key/value TSV fields.
+Pass =--json= for an opt-in JSON inspection projection.
+
+** =verify PATH= and =pack PATH -o FILE=
+
+Both commands read a binary receipt. A log must be a regular file in
+the receipt directory or in the directory given by =--dir=. Both commands
+take the basename of each recorded path and check the compressed size
+and SHA-256. They reject duplicate basenames, missing parts, symlinks and
+receipts without local logs. Use =receipt= to inspect a run captured
+with =-o -=.
+
+| Option | Expected value |
+|--------+----------------|
+| =--receipt-sha256 HEX= | SHA-256 of the original binary frame, in hexadecimal |
+| =--run-uuid UUID= | Full capture UUID |
+| =--job-id ID= | Slurm job ID |
+| =--array-job-id ID= | Parent job of a Slurm array |
+| =--array-task-id ID= | Task within the array |
+| =--step-id ID= | Step within a job |
+
+Supply any combination of these options. A missing or different value
+fails the check. A trusted digest can identify one particular receipt.
+Neither command checks a signature or consults the scheduler.
+
+=verify= writes TSV by default. With =--json= it prints a single object
+with =summary_version= 1, the receipt digest, run UUID, label, job and
+step identifiers, partition, start and end times, duration in milliseconds,
+peak resident memory in KiB, child exit and signal information, and a
+=logs= array. Each array entry contains =name=, =stream=, =size_bytes= and
+=sha256=. Unavailable optional values are null. The command omits arguments,
+hostnames and the list of allocated nodes.
+
+=pack= writes a new gzip-compressed tar archive. It uses only the original
+binary receipt and the verified gzip files. Each member has a single
+filename, mode 0600 and a fixed timestamp. The output must be a new file.
+Extract an archive you trust into an empty directory before running
+=verify= again. Receipts and archives may contain private information.
+
+* MongoDB options
+
+Available when built with =--features mongodb=.
+
+** =--use-mongodb=
+
+Store the gzip log blob in MongoDB after the command finishes.
+
+Requires =MONGODB_URI= environment variable.
+
+Uploads the gzip file(s) the logger actually opened. Cannot be combined
+with =-o -= (no file to persist; config error). Every document writes
+=stream=: empty string for a combined run, or ="stdout"= / ="stderr"=
+with =--split= (one document per stream, shared =run_uuid=). Unique
+compound index is =(run_uuid, stream)=.
+
+Without =--split=, that gzip is the full combined archive (=TRACE=,
+=DEBUG=, =INFO=, =WARN=, =ERROR=), same as a run without
+=--use-mongodb=. =--split= writes =INFO= and =TRACE= to the stdout gzip
+and =WARN= and =ERROR= to the stderr gzip.
+
+Default destination is the =commands= collection in the =bless=
+database.
+
+** =--db <NAME>=
+
+MongoDB database name. Default: =bless=. Also reads =MONGODB_DB=.
+
+Has no effect unless =--use-mongodb= is also set.
+
+** =--collection <NAME>=
+
+MongoDB collection name. Default: =commands=. Also reads
+=MONGODB_COLLECTION=.
+
+Has no effect unless =--use-mongodb= is also set.
+
+** =--force-gridfs=
+
+Upload the gzip blob via GridFS even when it fits in a BSON document.
+
+Has no effect unless =--use-mongodb= is also set. Blobs larger than 15 MiB
+already use GridFS automatically.
+
+* Serve mode options
+
+Available when built with =--features serve=.
+
+** =--serve <ADDR>=
+
+Start in server mode, listening for capnp RPC connections. No wrapped
+command is required. Conflicts with =--remote= and =--use-mongodb=.
+
+=:port= binds =127.0.0.1:port= (not all interfaces). An explicit host is
+unchanged.
+
+Example: =--serve :5678=
+
+** =--remote <ADDR>=
+
+Stream logs to a remote bless server. The wrapped command is still
+required. =:port= connects to =127.0.0.1:port=.
+
+Without =--local= and without =-o=, no local gzip is written. An
+explicit =-o= still writes that path.
+
+Example: =--remote :5678=
+
+** =--local=
+
+Requires =--remote=. Also write a local gzip file (default
+={label}_{uuid}.log.gz= unless =-o= is set).
+
+* Exit codes
+
+=bless= passes through the exit code of the wrapped command. If the command
+exits with code 42, =bless= exits with code 42.
+
+A capture error takes precedence over the child status. The command
+reports the error on stderr and returns 1. Invalid command-line syntax
+returns 2. If a physical output line exceeds 1 MiB before its LF or CRLF
+terminator, the reader omits the entire line, reports the omission and
+keeps draining the pipe. A pipe still held open 250 ms after child exit
+also leaves the capture incomplete. Neither case produces a receipt.
+
+A successful =verify= or =pack= returns 0 even if the captured command
+failed. Inspect the child's =exit_code= separately.
+
+---
+Title: Log Format
+Address: https://bless.rgoswami.me/reference/log-format.html
+
+#+title: Log Format
+#+author: Rohit Goswami
+
+* Default format (=--format=log=)
+
+Each line follows the pattern:
+
+#+begin_example
+[TIMESTAMP LEVEL] MESSAGE
+#+end_example
+
+Where:
+
+- =TIMESTAMP= is RFC 3339 with second precision (e.g., =2024-01-15T10:30:00Z=)
+- =LEVEL= is one of: =TRACE=, =DEBUG=, =INFO=, =WARN=, =ERROR=
+- =MESSAGE= is the original stdout/stderr line
+
+Stdout lines are logged at =INFO=. Stderr lines are logged at =WARN=.
+
+* JSONL format (=--format=jsonl=)
+
+Each line is a JSON object:
+
+#+begin_src json
+{"ts":"2024-01-15T10:30:00Z","level":"INFO","msg":"gcc -c main.c -o main.o"}
+#+end_src
+
+Fields:
+
+| Field   | Type   | Description              |
+|---------+--------+--------------------------|
+| =ts=    | string | RFC 3339 timestamp       |
+| =level= | string | Log level                |
+| =msg=   | string | Original line            |
+
+* No-timestamp format (=--no-timestamp=)
+
+Applies only to stdout with =--format=log=. JSONL stdout always includes
+=ts=. Gzip keeps timestamps either way.
+
+Stdout:
+
+#+begin_example
+[LEVEL] MESSAGE
+#+end_example
+
+* Gzip file
+
+The gzip file always uses the default format with full timestamps, regardless
+of =--format= or =--no-timestamp= settings. Combined =--use-mongodb= runs
+archive the same levels as a local single file (=TRACE= through =ERROR=).
+
+* Internal log lines
+
+=bless= adds these internal lines:
+
+- =TRACE= level: label and UUID at start. Duration at end only when
+  =--use-mongodb= is not set
+- =ERROR= level: command failure messages
+
+---
+Title: Quickstart
+Address: https://bless.rgoswami.me/tutorials/quickstart.html
+
+#+title: Quickstart
+#+author: Rohit Goswami
+
+* What you will build
+
+By the end of this tutorial you will have:
+
+- Wrapped a build command with =bless=
+- Read the compressed log output
+- Filtered the log output
+
+The final output looks like this:
+
+#+begin_src bash
+$ bless --label myproject -- make -j8
+[2024-01-15T10:30:00Z INFO] gcc -c main.c -o main.o
+[2024-01-15T10:30:01Z WARN] main.c:42: warning: unused variable 'x'
+[2024-01-15T10:30:02Z INFO] gcc -o myproject main.o
+#+end_src
+
+* Install bless
+
+Install Rust 1.88 or newer and put the Cap'n Proto compiler (=capnp=)
+on your path. Build the command from the same checkout as this manual.
+
+#+begin_src bash
+git clone https://github.com/HaoZeke/bless
+cd bless
+cargo install --locked --path .
+#+end_src
+
+Verify:
+
+#+begin_src bash
+bless --version
+#+end_src
+
+* Run a command
+
+#+begin_src bash
+bless --label myproject -- make -j8
+#+end_src
+
+This creates =myproject_{uuid}.log.gz= in the current directory.
+
+List and inspect that run without wrapping another command:
+
+#+begin_src bash
+bless ls
+bless show <uuid-or-prefix>
+#+end_src
+
+* Read the log
+
+#+begin_src bash
+zcat myproject_*.log.gz | head -20
+#+end_src
+
+Each line has a timestamp, level, and the original output.
+
+* Filter the log
+
+Extract warnings and errors with standard tools:
+
+#+begin_src bash
+zcat myproject_*.log.gz | grep -E '\b(WARN|ERROR)\b'
+#+end_src
+
+* Output options
+
+Skip the file entirely (stdout only):
+
+#+begin_src bash
+bless -o - -- make
+#+end_src
+
+Write to a specific path:
+
+#+begin_src bash
+bless -o /tmp/build.log.gz -- make
+#+end_src
+
+JSON lines output (for piping to =jq=):
+
+#+begin_src bash
+bless --format=jsonl -- make | jq 'select(.level=="WARN")'
+#+end_src
+
+Clean output without timestamps:
+
+#+begin_src bash
+bless --no-timestamp -- make
+#+end_src
+
+* Next steps
+
+- [[file:../howto/verify-a-run.org][Verify and transfer a captured run]]
+- [[file:../howto/mongodb-setup.org][Store logs in MongoDB]]
+- [[file:../howto/serve-mode.org][Stream logs to a central server]]

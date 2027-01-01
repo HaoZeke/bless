@@ -1,8 +1,9 @@
+.. Written by meerkat from serve-mode.org
+
 ===============================
 Stream logs to a central server
 ===============================
 
-    :Author: Rohit Goswami
 
 
 Overview
@@ -18,7 +19,7 @@ Build with serve support
 
 .. code:: bash
 
-    cargo build --release --features serve
+    cargo install --locked --path . --features serve
 
 Start the server
 ----------------
@@ -27,9 +28,8 @@ Start the server
 
     bless --serve :5678
 
-``:5678`` binds ``127.0.0.1:5678``, not all interfaces. Pass an explicit
-address such as ``0.0.0.0:5678`` or ``192.168.1.10:5678`` to listen elsewhere.
-No dummy command is required.
+``:5678`` binds ``127.0.0.1:5678``. The RPC client uses plain TCP. Keep the
+endpoint on loopback or use a protected connection between trusted peers.
 
 Session data is stored under ``$XDG_DATA_HOME/bless/sessions/`` (or
 ``$HOME/.local/share/bless/sessions/``). If neither variable is set, the
@@ -57,6 +57,13 @@ Session files
 Each session writes ``{label}_{uuid}.log.gz`` under the data directory.
 The server appends one JSON object per closed session to a shared
 ``index.json`` in that directory.
+
+The client buffers at most 4096 waiting records and 8 MiB of message
+data. A batch in flight has already left that queue. A full queue, a
+failed write or a failed close makes capture fail. Each RPC request has
+a 30 second timeout. The client attempts to close the session even if
+a batch failed. A disconnected client can leave a partial gzip file.
+The server indexes a session only after the gzip trailer reaches disk.
 
 Architecture
 ------------

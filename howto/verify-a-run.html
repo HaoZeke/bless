@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="en" data-accent-color="teal" data-content_root="../">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Check a run after moving its logs - bless</title><link rel="index" title="Index" href="../genindex.html" /><link rel="search" title="Search" href="../search.html" /><link rel="next" title="Store logs in MongoDB" href="mongodb-setup.html" /><link rel="prev" title="Quickstart" href="../tutorials/quickstart.html" />
+      <script>
+    function setColorMode(t){let e=document.documentElement;e.setAttribute("data-color-mode",t);let a=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches,s=t;"auto"===t&&(s=a?"dark":"light"),"light"===s?(e.classList.remove("dark"),e.classList.add("light")):(e.classList.remove("light"),e.classList.add("dark"))}
+    setColorMode(localStorage._theme||"auto");
+  </script><link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=e1a1ceaf" />
+    <link rel="stylesheet" type="text/css" href="../_static/shibuya.css?v=2ceb65ce" />
+    <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
+    <link rel="stylesheet" type="text/css" href="../_static/meerkat-site.css?v=5295e955" />
+    <link rel="stylesheet" type="text/css" href="../_static/meerkat-services.css?v=572dd5fb" />
+    <link rel="stylesheet" type="text/css" href="../_static/sphinx-design.min.css?v=6a604523" />
+    <link rel="stylesheet" type="text/css" href="../_static/fonts/atkinson-hyperlegible-next@5.3.1/index.css?v=2b35a5a9" />
+    <link rel="stylesheet" type="text/css" href="../_static/fonts/atkinson-hyperlegible-next@5.3.1/wght-italic.css?v=9c735437" />
+    <link rel="stylesheet" type="text/css" href="../_static/fonts/jetbrains-mono@5.3.1/index.css?v=8158df02" />
+    <link media="print" rel="stylesheet" type="text/css" href="../_static/print.css?v=20ff2c19" />
+    <style>
+  :root {
+    --sy-f-text: "Atkinson Hyperlegible Next Variable", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+    --sy-f-heading: var(--sy-f-text);
+    --sy-f-mono: "JetBrains Mono Variable", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+</style>
+    
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="description" content="A log can move to another machine after a job exits." />
+<link rel="canonical" href="https://bless.rgoswami.me/howto/verify-a-run.html" />
+<meta property="og:url" content="https://bless.rgoswami.me/howto/verify-a-run.html" />
+<meta property="og:title" content="Check a run after moving its logs" />
+<meta name="twitter:title" content="Check a run after moving its logs" />
+<meta property="og:description" content="A log can move to another machine after a job exits." />
+<meta name="twitter:description" content="A log can move to another machine after a job exits." />
+<meta property="og:type" content="website" />
+<meta property="og:site_name" content="bless" />
+<meta property="og:image" content="https://bless.rgoswami.me/_static/og-card.png" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta name="twitter:image" content="https://bless.rgoswami.me/_static/og-card.png" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta property="og:image:alt" content="bless" />
+<meta name="twitter:image:alt" content="bless" />
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"SoftwareSourceCode","@id":"https://bless.rgoswami.me/#software","name":"bless","version":"0.5.0","description":"A commandline helper to bless development runs.","url":"https://bless.rgoswami.me/","codeRepository":"https://github.com/HaoZeke/bless","license":"https://spdx.org/licenses/MIT","author":[{"@type":"Person","@id":"https://research.rgoswami.me/#person","name":"Rohit Goswami","url":"https://research.rgoswami.me/","identifier":"https://orcid.org/0000-0002-2393-8056","sameAs":["https://rgoswami.me/","https://research.rgoswami.me/","https://orcid.org/0000-0002-2393-8056","https://github.com/HaoZeke","https://scholar.google.com/citations?user=36gIdJMAAAAJ","https://bsky.app/profile/rgoswami.me"]}],"sameAs":["https://github.com/HaoZeke/bless"]},{"@type":"WebPage","@id":"https://bless.rgoswami.me/howto/verify-a-run.html#webpage","name":"Check a run after moving its logs","description":"A log can move to another machine after a job exits.","url":"https://bless.rgoswami.me/howto/verify-a-run.html","inLanguage":"en","isPartOf":{"@type":"WebSite","@id":"https://bless.rgoswami.me/#website","name":"bless","url":"https://bless.rgoswami.me/"}},{"@type":"BreadcrumbList","@id":"https://bless.rgoswami.me/howto/verify-a-run.html#breadcrumb","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://bless.rgoswami.me/"},{"@type":"ListItem","position":2,"name":"Howto","item":"https://bless.rgoswami.me/howto.html"},{"@type":"ListItem","position":3,"name":"Check a run after moving its logs","item":"https://bless.rgoswami.me/howto/verify-a-run.html"}]}]}</script>
+<script defer src="https://antics-api.turtletech.us/antics.js" data-token="2142155661ce6322c431837ab96f0c9a" data-errors="true"></script>
+<script>window.antics=window.antics||{event:function(){}};document.addEventListener('click',function(e){var a=e.target.closest('a');if(a&&a.hostname&&a.hostname!==location.hostname)antics.event('Outbound Link',{url:a.href});});</script>
+<script defer src="https://snapper.turtletech.us/sembr.js" data-sembr-engine="wasm"></script>
+</head>
+<body><div class="sy-head">
+  <div class="sy-head-blur"></div>
+  <div class="sy-head-inner sy-container mx-auto">
+    <a class="sy-head-brand" href="../index.html">
+      
+      
+      <strong>bless</strong>
+    </a>
+    <div class="sy-head-nav" id="head-nav">
+      <nav class="sy-head-links"><ul><li class="link"><a href="../tutorials/quickstart.html">Tutorials</a></li><li class="link"><a href="#">How-to</a></li><li class="link"><a href="../reference/cli.html">Reference</a></li>
+      <li class="link"><button class="js-menu" type="button" id="nav-trigger-4" aria-controls="nav-children-4">
+            <span>Ecosystem</span>
+            <i class="i-lucide chevron-down"></i>
+          </button>
+        <ul id="nav-children-4" aria-labelledby="nav-trigger-4"><li><a href="https://research.rgoswami.me/software/">
+                <span>Research Portal</span>
+                <small>Research software catalog</small>
+              </a></li><li><a href="https://scimap.rgoswami.me/">
+                <span>SciMap</span>
+                <small>Research software and its dependencies</small>
+              </a></li><li><a href="https://eondocs.org/">
+                <span>eOn</span>
+                <small>Saddle searches on potential energy surfaces</small>
+              </a></li><li><a href="https://gpridge.rgoswami.me/">
+                <span>GPRidge</span>
+                <small>Gaussian-process minimum-energy paths and saddles</small>
+              </a></li><li><a href="https://rgpot.rgoswami.me/">
+                <span>rgpot</span>
+                <small>Universal RPC potential interface</small>
+              </a></li><li><a href="https://rgconf.rgoswami.me/">
+                <span>rgconf</span>
+                <small>Cap'n Proto configuration schema, 8-layer resolver, and RFC 9162 provenance</small>
+              </a></li><li><a href="https://rgdesc.rgoswami.me/">
+                <span>rgdesc</span>
+                <small>Differentiable atomistic structural descriptors and pullback geometry</small>
+              </a></li><li><a href="https://rgmin.rgoswami.me/">
+                <span>rgmin</span>
+                <small>Local first-order minimization over eindir objectives</small>
+              </a></li><li><a href="https://rgsaddle.rgoswami.me/">
+                <span>rgsaddle</span>
+                <small>Saddle-point band, minimum-mode, and IRC sessions over rgmin</small>
+              </a></li><li><a href="https://cpmdc.rgoswami.me/">
+                <span>cpmdc</span>
+                <small>Stable C ABI and Cap'n Proto interface for embedding OpenCPMD</small>
+              </a></li><li><a href="https://rgsafemath.rgoswami.me/">
+                <span>rgsafemath</span>
+                <small>Safe numeric helpers for scientific code</small>
+              </a></li><li><a href="https://docs.dseams.info/">
+                <span>d-SEAMS</span>
+                <small>Molecular structure analysis</small>
+              </a></li><li><a href="https://rgpycrumbs.rgoswami.me/">
+                <span>rgpycrumbs</span>
+                <small>Small Python helpers for scientific workflows</small>
+              </a></li><li><a href="https://chemparseplot.rgoswami.me/">
+                <span>chemparseplot</span>
+                <small>Parse and plot computational chemistry output</small>
+              </a></li><li><a href="https://anneal.rgoswami.me/">
+                <span>anneal</span>
+                <small>Simulated annealing utilities</small>
+              </a></li><li><a href="https://rsx.rgoswami.me/">
+                <span>rsx-rs</span>
+                <small>Streaming RAD-seq sex determination toolkit</small>
+              </a></li></ul>
+      </li></ul></nav>
+      <div class="sy-head-extra flex items-center print:hidden"><form class="searchbox flex items-center" action="../search.html" method="get">
+  <input type="text" name="q" placeholder="Search" />
+  <kbd>/</kbd>
+</form><div class="sy-head-socials">
+  <a href="https://github.com/HaoZeke/bless" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div></div>
+    </div>
+    <div class="sy-head-actions flex items-center shrink-0 print:hidden"><button class="js-theme theme-switch flex items-center"
+data-aria-auto="Switch to light color mode"
+data-aria-light="Switch to dark color mode"
+data-aria-dark="Switch to auto color mode">
+<i class="i-lucide theme-icon"></i>
+</button><button class="md:hidden flex items-center js-menu" aria-label="Menu" type="button" aria-controls="head-nav" aria-expanded="false">
+        <div class="hamburger">
+          <span class="hamburger_1"></span>
+          <span class="hamburger_2"></span>
+          <span class="hamburger_3"></span>
+        </div>
+      </button>
+    </div>
+  </div>
+</div>
+<div class="sy-page sy-container flex mx-auto">
+  <aside id="lside" class="sy-lside md:w-72 md:shrink-0 print:hidden">
+    <div class="sy-lside-inner md:sticky">
+      <div class="sy-scrollbar p-6">
+        <div class="globaltoc" data-expand-depth="1"><p class="caption" role="heading" aria-level="3"><span class="caption-text">Tutorials</span></p>
+<ul>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../tutorials/quickstart.html">Quickstart</a></li>
+</ul>
+<p class="caption" role="heading" aria-level="3"><span class="caption-text">How-to guides</span></p>
+<ul class="current">
+<li class="toctree-l1 current"><a class="current reference internal" href="#">Check a run after moving its logs</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="mongodb-setup.html">Store logs in MongoDB</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="serve-mode.html">Stream logs to a central server</a></li>
+</ul>
+<p class="caption" role="heading" aria-level="3"><span class="caption-text">Reference</span></p>
+<ul>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../reference/cli.html">CLI Reference</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../reference/log-format.html">Log Format</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../reference/capnp-schema.html">Cap&#8217;n Proto Schema</a></li>
+</ul>
+<p class="caption" role="heading" aria-level="3"><span class="caption-text">Development</span></p>
+<ul>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../contributing/index.html">Contributing</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../changelog.html">Changelog</a></li>
+</ul>
+        </div>
+      </div>
+    </div>
+  </aside>
+  <div class="lside-overlay js-menu" role="button" aria-label="Close left sidebar" aria-controls="lside" aria-expanded="false"></div>
+  <aside id="rside" class="sy-rside pb-3 w-64 shrink-0 order-last">
+    <button class="rside-close js-menu xl:hidden" aria-label="Close Table of Contents" type="button" aria-controls="rside" aria-expanded="false">
+      <i class="i-lucide close"></i>
+    </button>
+    <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
+<li><a class="reference internal" href="#capture-a-run">Capture a run</a></li>
+<li><a class="reference internal" href="#check-the-identity-of-a-batch-job">Check the identity of a batch job</a></li>
+<li><a class="reference internal" href="#transfer-the-run">Transfer the run</a></li>
+<li><a class="reference internal" href="#keep-a-long-run-manageable">Keep a long run manageable</a></li>
+</ul>
+</div><a class="js-repo-stats repo-stats flex items-center" href="https://github.com/HaoZeke/bless"
+  data-type="github" data-user="HaoZeke" data-repo="bless">
+  <span class="w-8 flex items-center justify-around shrink-0 text-3xl">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </span>
+  <span class="flex-grow px-2 break-all">
+    
+    
+      <span>HaoZeke/bless</span>
+    
+    <span class="flex text-sm repo-stats-count">
+      <span class="flex items-center pr-3">
+        <iconify-icon icon="lucide:star"></iconify-icon>
+        <strong class="js-repo-stars ml-1">0</strong>
+      </span>
+      <span class="flex items-center">
+        <iconify-icon icon="lucide:git-fork"></iconify-icon>
+        <strong class="js-repo-forks ml-1">0</strong>
+      </span>
+    </span>
+  </span>
+</a><div class="edit-this-page">
+  <a href="https://github.com/HaoZeke/bless/blob/main/docs/orgmode/howto/verify-a-run.org">Edit this page</a>
+</div></div>
+  </aside>
+  <div class="rside-overlay js-menu" role="button" aria-label="Close Table of Contents" aria-controls="rside" aria-expanded="false"></div>
+  <main class="sy-main w-full max-sm:max-w-full print:pt-6">
+<div class="sy-breadcrumbs" role="navigation">
+  <div class="sy-breadcrumbs-inner flex items-center">
+    <div class="md:hidden mr-3">
+      <button class="js-menu" aria-label="Menu" type="button" aria-controls="lside" aria-expanded="false">
+        <i class="i-lucide menu"></i>
+      </button>
+    </div>
+    <ol class="flex-1" itemscope itemtype="https://schema.org/BreadcrumbList"><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="../index.html"><span itemprop="name">bless</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="1" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <strong itemprop="name">Check a run after moving its logs</strong>
+        <meta itemprop="position" content="2" />
+      </li></ol>
+    <div class="xl:hidden ml-1">
+      <button class="js-menu" aria-label="Show table of contents" type="button" aria-controls="rside"
+        aria-expanded="false">
+        <i class="i-lucide outdent"></i>
+      </button>
+    </div>
+  </div>
+</div><div class="flex flex-col break-words justify-between">
+      <div class="relative min-w-0 max-w-6xl px-6 pb-6 pt-8 xl:px-12">
+  <article class="yue dark-code" role="main">
+          <section id="check-a-run-after-moving-its-logs">
+<h1>Check a run after moving its logs<a class="headerlink" href="#check-a-run-after-moving-its-logs" title="Link to this heading">#</a></h1>
+<p>A log can move to another machine after a job exits. The binary receipt
+records the original paths, the size of each gzip file and the SHA-256
+of its compressed bytes. Keep the receipt, the logs and the expected
+receipt digest under separate controls when the check needs an independent
+source of trust.</p>
+<section id="capture-a-run">
+<h2>Capture a run<a class="headerlink" href="#capture-a-run" title="Link to this heading">#</a></h2>
+<p>This example creates two streams. Each invocation gets a fresh directory
+and a new receipt name. The command writes one line to each stream.</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="nv">run</span><span class="o">=</span><span class="k">$(</span>mktemp<span class="w"> </span>-d<span class="k">)</span>
+</span><span data-line="2">bless<span class="w"> </span>--label<span class="w"> </span>solve<span class="w"> </span>--dir<span class="w"> </span><span class="s2">"</span><span class="nv">$run</span><span class="s2">"</span><span class="w"> </span>--split<span class="w"> </span><span class="se">\</span>
+</span><span data-line="3"><span class="w">  </span>--receipt<span class="w"> </span><span class="s2">"</span><span class="nv">$run</span><span class="s2">/solve.capnp.bin"</span><span class="w"> </span><span class="se">\</span>
+</span><span data-line="4"><span class="w">  </span>--<span class="w"> </span>sh<span class="w"> </span>-c<span class="w"> </span><span class="s1">'echo started; echo warning &gt;&amp;2'</span>
+</span><span data-line="5">bless<span class="w"> </span>verify<span class="w"> </span><span class="s2">"</span><span class="nv">$run</span><span class="s2">/solve.capnp.bin"</span><span class="w"> </span>--json
+</span></pre></div>
+</div>
+<p>Read <code class="docutils literal notranslate"><span class="pre">exit_code</span></code> in the result. A child that exits with 7 can have a
+complete, verifiable log. The capture command returns 7. A successful
+check returns 0.</p>
+<p>The receipt can contain arguments, paths, the host name and allocation
+details. Protect it and any archive you make from it. Use <code class="docutils literal notranslate"><span class="pre">--scrub-env</span></code>
+to remove a variable from the child or <code class="docutils literal notranslate"><span class="pre">--redact-env</span></code> to mask its exact
+single-line UTF-8 value in captured text. Avoid passing private data as arguments.</p>
+</section>
+<section id="check-the-identity-of-a-batch-job">
+<h2>Check the identity of a batch job<a class="headerlink" href="#check-the-identity-of-a-batch-job" title="Link to this heading">#</a></h2>
+<p>A scheduler or an independent service can keep the job ID and the digest
+of the original binary receipt. Set <code class="docutils literal notranslate"><span class="pre">JOB_ID</span></code> and <code class="docutils literal notranslate"><span class="pre">RECEIPT_SHA256</span></code> from
+that record. For an array job, also match the array, task and step.</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">bless<span class="w"> </span>verify<span class="w"> </span><span class="s2">"</span><span class="nv">$run</span><span class="s2">/solve.capnp.bin"</span><span class="w"> </span>--json<span class="w"> </span><span class="se">\</span>
+</span><span data-line="2"><span class="w">  </span>--receipt-sha256<span class="w"> </span><span class="s2">"</span><span class="nv">$RECEIPT_SHA256</span><span class="s2">"</span><span class="w"> </span>--job-id<span class="w"> </span><span class="s2">"</span><span class="nv">$JOB_ID</span><span class="s2">"</span><span class="w"> </span><span class="se">\</span>
+</span><span data-line="3"><span class="w">  </span>--array-job-id<span class="w"> </span><span class="s2">"</span><span class="nv">$ARRAY_JOB_ID</span><span class="s2">"</span><span class="w"> </span>--array-task-id<span class="w"> </span><span class="s2">"</span><span class="nv">$TASK_ID</span><span class="s2">"</span><span class="w"> </span>--step-id<span class="w"> </span><span class="s2">"</span><span class="nv">$STEP_ID</span><span class="s2">"</span>
+</span></pre></div>
+</div>
+<p>For an ordinary job omit the array options. Use <code class="docutils literal notranslate"><span class="pre">--run-uuid</span></code> to distinguish
+two invocations within the same step. The values inside a receipt come
+from the process that captured it. Check any signature and the identity of
+the signer independently. A digest taken from the same untrusted directory
+cannot authenticate the run.</p>
+</section>
+<section id="transfer-the-run">
+<h2>Transfer the run<a class="headerlink" href="#transfer-the-run" title="Link to this heading">#</a></h2>
+<p>This example uses a fresh archive name and extracts the archive created by
+the preceding command. For a pinned check, pass the same <code class="docutils literal notranslate"><span class="pre">--receipt-sha256</span></code>
+value to both <code class="docutils literal notranslate"><span class="pre">pack</span></code> and <code class="docutils literal notranslate"><span class="pre">verify</span></code>.</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">bless<span class="w"> </span>pack<span class="w"> </span><span class="s2">"</span><span class="nv">$run</span><span class="s2">/solve.capnp.bin"</span><span class="w"> </span>-o<span class="w"> </span><span class="s2">"</span><span class="nv">$run</span><span class="s2">/solve.tar.gz"</span>
+</span><span data-line="2"><span class="nv">dest</span><span class="o">=</span><span class="k">$(</span>mktemp<span class="w"> </span>-d<span class="k">)</span>
+</span><span data-line="3">tar<span class="w"> </span>-xzf<span class="w"> </span><span class="s2">"</span><span class="nv">$run</span><span class="s2">/solve.tar.gz"</span><span class="w"> </span>-C<span class="w"> </span><span class="s2">"</span><span class="nv">$dest</span><span class="s2">"</span>
+</span><span data-line="4">bless<span class="w"> </span>verify<span class="w"> </span><span class="s2">"</span><span class="nv">$dest</span><span class="s2">/solve.capnp.bin"</span><span class="w"> </span>--json
+</span></pre></div>
+</div>
+<p>The archive contains the original binary receipt and just the gzip files
+it lists. Each entry uses its basename. The writer hashes the bytes sent
+to the archive and publishes it only after the checks pass. Files in the
+same directory that the receipt does not list stay behind.</p>
+<p>When the logs and the receipt live in different directories, give
+<code class="docutils literal notranslate"><span class="pre">--dir</span></code> the directory containing the logs. The reader never follows a
+recorded path to another directory. A missing log, a duplicate basename,
+a symlink in place of a file or a changed digest fails the check.</p>
+</section>
+<section id="keep-a-long-run-manageable">
+<h2>Keep a long run manageable<a class="headerlink" href="#keep-a-long-run-manageable" title="Link to this heading">#</a></h2>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">bless<span class="w"> </span>--dir<span class="w"> </span><span class="s2">"</span><span class="nv">$run</span><span class="s2">"</span><span class="w"> </span>--label<span class="w"> </span>long<span class="w"> </span>--rotate-bytes<span class="w"> </span><span class="m">67108864</span><span class="w"> </span><span class="se">\</span>
+</span><span data-line="2"><span class="w">  </span>--receipt<span class="w"> </span><span class="s2">"</span><span class="nv">$run</span><span class="s2">/long.capnp.bin"</span><span class="w"> </span>--<span class="w"> </span>./solver
+</span><span data-line="3">bless<span class="w"> </span>--dir<span class="w"> </span><span class="s2">"</span><span class="nv">$run</span><span class="s2">"</span><span class="w"> </span>ls
+</span></pre></div>
+</div>
+<p>The limit counts formatted bytes before compression, separately for each
+stream. A record stays in one part even when it exceeds the rotation
+threshold. The first file keeps its name. Later parts end in
+<code class="docutils literal notranslate"><span class="pre">.part000002.log.gz</span></code>, <code class="docutils literal notranslate"><span class="pre">.part000003.log.gz</span></code> and so on. Each part opens
+independently with a gzip reader. A receipt lists the parts in order
+within each stream.</p>
+<p>The receipt must fit the size and traversal limits of the reader. A very
+small threshold can produce too many part names to fit. In that case the
+logs remain available and capture reports the error. Choose a larger
+threshold for the next attempt.</p>
+</section>
+</section>
+
+        </article><button class="back-to-top" type="button">
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+    <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
+  </svg>
+  <span>Back to top</span>
+</button><div class="navigation flex print:hidden"><div class="navigation-prev">
+    <a href="../tutorials/quickstart.html">
+      <i class="i-lucide chevron-left"></i>
+      <div class="page-info">
+        <span>Previous</span><div class="title">Quickstart</div></div>
+    </a>
+  </div><div class="navigation-next">
+    <a href="mongodb-setup.html">
+      <div class="page-info">
+        <span>Next</span>
+        <div class="title">Store logs in MongoDB</div>
+      </div>
+      <i class="i-lucide chevron-right"></i>
+    </a>
+  </div></div></div>
+    </div>
+  </main>
+</div>
+<footer class="sy-foot">
+  <div class="sy-foot-inner sy-container mx-auto">
+    <div class="meerkat-services" role="group" aria-label="Reading, citations and statistics">
+  <a href="https://antics.turtletech.us/share/f39fa7a4-4411-45cf-8385-b5cc5e4ed5e8">
+    <img src="../_static/badges/antics-badge.svg" alt="Stats by Antics" width="172" height="36" loading="lazy">
+  </a>
+  <a href="https://scimap.rgoswami.me/reports/bless#adoption">
+    <img src="../_static/badges/meerkat-badge.svg" alt="Tracked with Meerkat" width="188" height="36" loading="lazy">
+  </a>
+  <a href="https://scimap.rgoswami.me/reports/bless#citation">
+    <img src="../_static/badges/ookcite-badge.svg" alt="Cite with OokCite" width="172" height="36" loading="lazy">
+  </a>
+  <a href="https://snapper.turtletech.us/community/">
+    <img src="../_static/badges/snapper-badge.svg" alt="Read with Snapper" width="172" height="36" loading="lazy">
+  </a>
+  <button type="button" class="sembr-toggle" aria-pressed="false">
+    One sentence per line <span class="sembr-state">off</span>
+  </button>
+  <a class="service-provider" href="https://turtletech.us/">TurtleTech ehf</a>
+</div>
+    <div class="sy-foot-reserved md:flex justify-between items-center">
+      <div class="sy-foot-copyright"><p>2027, Rohit Goswami</p>
+  
+  <p>
+    Made with
+    
+    <a href="https://www.sphinx-doc.org/">Sphinx</a> and
+    
+    <a href="https://shibuya.lepture.com">Shibuya theme</a>.
+  </p>
+</div>
+      <div class="sy-foot-socials">
+  <a href="https://github.com/HaoZeke/bless" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div>
+    </div>
+  </div>
+</footer>
+      <script src="../_static/documentation_options.js?v=1dd76d02"></script>
+      <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
+      <script src="../_static/copybutton.js?v=fc97db16"></script>
+      <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="../_static/design-tabs.js?v=fcb327ea"></script>
+      <script defer="defer" src="../_static/meerkat-events.js?v=51b12565"></script>
+      <script src="../_static/shibuya.js?v=50760d75"></script></body>
+</html>

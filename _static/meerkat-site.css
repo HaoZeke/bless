@@ -1,0 +1,219 @@
+/* Text at a readable size, with room between the lines. */
+article.yue {
+  font-size: clamp(1.0625rem, 1rem + 0.18vw, 1.125rem);
+}
+article.yue :is(p, li) {
+  line-height: 1.65;
+}
+article.yue p a {
+  text-underline-offset: 0.16em;
+}
+html:root {
+  scroll-padding-block-start: 5rem;
+}
+article figure {
+  max-width: 100%;
+  margin: 1.6rem auto;
+}
+article figure :is(img, video) {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin-inline: auto;
+}
+article figure figcaption {
+  max-width: 66ch;
+  margin: 0.75rem auto;
+  line-height: 1.55;
+}
+/* Graphviz draws dark lines on a clear ground, which the dark theme turns round. */
+.dark .yue img.drawing {
+  filter: invert(1) hue-rotate(180deg);
+}
+/* The title block of a front page. */
+.yue .meerkat-hero {
+  --line: color-mix(in srgb, var(--sy-c-link) 28%, transparent);
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.9rem 1rem;
+  align-items: center;
+  margin-block: 0 1.75rem;
+  padding: 1.35rem 1.45rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--sy-c-link) 7%, var(--sy-c-background));
+}
+.yue .meerkat-hero > * {
+  grid-column: 1 / -1;
+  min-width: 0;
+  margin: 0;
+}
+.yue .meerkat-hero > .meerkat-hero-mark {
+  grid-column: 1;
+  width: 3.5rem;
+  height: 3.5rem;
+  object-fit: contain;
+}
+.yue .meerkat-hero > .meerkat-hero-mark ~ .meerkat-hero-line {
+  grid-column: 2;
+}
+.yue .meerkat-hero > .meerkat-hero-line {
+  color: var(--sy-c-heading);
+  font-size: 1.15em;
+  font-weight: 650;
+  line-height: 1.35;
+}
+.yue .meerkat-hero > :is(.meerkat-hero-labels, .meerkat-hero-links) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  padding: 0;
+  list-style: none;
+}
+.yue .meerkat-hero-labels > li {
+  padding: 0.18rem 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-size: 0.8em;
+  font-weight: 600;
+  line-height: 1.5;
+}
+.yue .meerkat-hero-labels > li > p {
+  margin: 0;
+  line-height: inherit;
+}
+/* Wide tables keep their code in one piece and scroll. */
+.yue table {
+  font-variant-numeric: tabular-nums;
+}
+.yue :is(td, th) code {
+  white-space: nowrap;
+}
+/* The words in an empty search field are as easy to read as other small text. */
+.searchbox input::placeholder {
+  color: color-mix(in srgb, var(--sy-c-text) 85%, var(--sy-c-background));
+  opacity: 1;
+}
+/* The keyboard does not stop in a side bar that is closed. */
+@media (max-width: 767px) {
+  #lside:not([aria-hidden="false"]) {
+    visibility: hidden;
+  }
+}
+@media (max-width: 1279px) {
+  #rside:not([aria-hidden="false"]) {
+    visibility: hidden;
+  }
+}
+/* A long menu scrolls, and a closed one takes no room. */
+@media (min-width: 768px) {
+  .sy-head-links .link > ul {
+    max-height: calc(100vh - var(--sy-s-navbar-height) - 1rem);
+    overflow-y: auto;
+  }
+  .sy-head-links .link > ul[aria-hidden="true"] {
+    visibility: hidden;
+    height: 0;
+    margin: 0;
+    padding: 0;
+    border-width: 0;
+    overflow: hidden;
+  }
+}
+/* On a tablet the menu gets a row of its own below the name and the search field. */
+@media (min-width: 768px) and (max-width: 1120px) {
+  :root {
+    --sy-s-navbar-height: 96px;
+    --sy-s-offset-top: 96px;
+  }
+  .sy-head-inner {
+    flex-wrap: wrap;
+    align-content: flex-start;
+    align-items: center;
+    height: 96px;
+  }
+  .sy-head-nav {
+    display: contents;
+  }
+  :is(.sy-head-brand, .sy-head-extra, .sy-head-actions) {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    height: 56px;
+  }
+  .sy-head-extra {
+    order: 2;
+    margin-left: auto;
+  }
+  .sy-head-actions {
+    order: 3;
+  }
+  .sy-head-actions button {
+    height: 56px;
+  }
+  .sy-head-links {
+    display: flex;
+    flex: 1 0 100%;
+    order: 5;
+    align-items: center;
+    height: 40px;
+    overflow: visible;
+  }
+  .sy-head-links > ul {
+    display: flex;
+    align-items: center;
+    height: 40px;
+  }
+  .sy-head-links .link {
+    height: 40px;
+  }
+}
+/* The links of the light theme stand out from the text as much as the text from the page. */
+html.light[data-accent-color="teal"] {
+  --sy-c-link: #00665c;
+  --yue-c-code-text: #005b52;
+}
+html.light[data-accent-color="cyan"] {
+  --sy-c-link: #005e72;
+  --yue-c-code-text: #005468;
+}
+/* The keyboard shows where it is, also in the search fields, which have no ring in the theme. */
+:is(a, button, summary, input, select, [tabindex]):focus-visible {
+  outline: 3px solid currentColor;
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+/* On a narrow screen a long name breaks, but a table or a code block scrolls by itself. */
+@media (max-width: 44rem) {
+  :is(article, main, .document) {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  :is(article, main, .document) :is(code, .literal, .sig, .sig-param, .pre):not(pre *, table *) {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  :is(.navigation-next, .navigation-prev, .navigation-title, .navigation-next span, .navigation-prev span) {
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  :is(article, main, .document) :is(pre, table) {
+    max-width: 100%;
+    overflow-x: auto;
+  }
+  :is(article, main, .document) table {
+    display: block;
+    overflow-wrap: normal;
+  }
+}

@@ -1,8 +1,9 @@
+.. Written by meerkat from quickstart.org
+
 ==========
 Quickstart
 ==========
 
-    :Author: Rohit Goswami
 
 
 What you will build
@@ -28,13 +29,14 @@ The final output looks like this:
 Install bless
 -------------
 
-From source:
+Install Rust 1.88 or newer and put the Cap'n Proto compiler (``capnp``)
+on your path. Build the command from the same checkout as this manual.
 
 .. code:: bash
 
     git clone https://github.com/HaoZeke/bless
     cd bless
-    cargo install --path .
+    cargo install --locked --path .
 
 Verify:
 
@@ -106,6 +108,8 @@ Clean output without timestamps:
 Next steps
 ----------
 
-- `Store logs in MongoDB <../howto/mongodb-setup.html>`_
+- :doc:`Verify and transfer a captured run <../howto/verify-a-run>`
 
-- `Stream logs to a central server <../howto/serve-mode.html>`_
+- :doc:`Store logs in MongoDB <../howto/mongodb-setup>`
+
+- :doc:`Stream logs to a central server <../howto/serve-mode>`

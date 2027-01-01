@@ -2,82 +2,114 @@
 <html lang="en" data-accent-color="teal" data-content_root="../">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Cap’n Proto Schema - bless 0.5.0 documentation</title><link rel="index" title="Index" href="../genindex.html" /><link rel="search" title="Search" href="../search.html" /><link rel="next" title="Contributing" href="../contributing/index.html" /><link rel="prev" title="Log Format" href="log-format.html" />
-      <link rel="canonical" href="https://bless.rgoswami.me/reference/capnp-schema.html" /><script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Cap’n Proto Schema - bless</title><link rel="index" title="Index" href="../genindex.html" /><link rel="search" title="Search" href="../search.html" /><link rel="next" title="Contributing" href="../contributing/index.html" /><link rel="prev" title="Log Format" href="log-format.html" />
+      <script>
     function setColorMode(t){let e=document.documentElement;e.setAttribute("data-color-mode",t);let a=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches,s=t;"auto"===t&&(s=a?"dark":"light"),"light"===s?(e.classList.remove("dark"),e.classList.add("light")):(e.classList.remove("light"),e.classList.add("dark"))}
     setColorMode(localStorage._theme||"auto");
   </script><link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=e1a1ceaf" />
-    <link rel="stylesheet" type="text/css" href="../_static/shibuya.css?v=44020203" />
+    <link rel="stylesheet" type="text/css" href="../_static/shibuya.css?v=2ceb65ce" />
+    <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
+    <link rel="stylesheet" type="text/css" href="../_static/meerkat-site.css?v=5295e955" />
+    <link rel="stylesheet" type="text/css" href="../_static/meerkat-services.css?v=572dd5fb" />
+    <link rel="stylesheet" type="text/css" href="../_static/sphinx-design.min.css?v=6a604523" />
+    <link rel="stylesheet" type="text/css" href="../_static/fonts/atkinson-hyperlegible-next@5.3.1/index.css?v=2b35a5a9" />
+    <link rel="stylesheet" type="text/css" href="../_static/fonts/atkinson-hyperlegible-next@5.3.1/wght-italic.css?v=9c735437" />
+    <link rel="stylesheet" type="text/css" href="../_static/fonts/jetbrains-mono@5.3.1/index.css?v=8158df02" />
     <link media="print" rel="stylesheet" type="text/css" href="../_static/print.css?v=20ff2c19" />
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-<style>
-:root {
-  --sy-f-text: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
-  --sy-f-heading: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
-}
-</style>
-    <meta name="description" content="Fast Rust utility for reviewing, managing, and blessing test snapshots and golden reference outputs."/>
-  <meta property="og:type" content="website"/>
-  <meta property="og:site_name" content="bless"/>
-  <meta property="og:url" content="https://bless.rgoswami.me/reference/capnp-schema.html"/>
-  <meta property="og:title" content="Cap’n Proto Schema"/>
-  <meta property="og:description" content="Fast Rust utility for reviewing, managing, and blessing test snapshots and golden reference outputs."/>
-  <meta property="og:image" content="https://bless.rgoswami.me/_static/og-card.png"/>
-  <meta property="og:image:width" content="1200"/>
-  <meta property="og:image:height" content="630"/>
-  <meta name="twitter:card" content="summary_large_image"/>
-  <meta name="twitter:title" content="Cap’n Proto Schema"/>
-  <meta name="twitter:description" content="Fast Rust utility for reviewing, managing, and blessing test snapshots and golden reference outputs."/>
-  <meta name="twitter:image" content="https://bless.rgoswami.me/_static/og-card.png"/>
-  <script type="application/ld+json">
-  {
-    "@context": "https://schema.org",
-    "@type": "SoftwareApplication",
-    "name": "bless",
-    "applicationCategory": "DeveloperApplication",
-    "operatingSystem": "Cross-platform",
-    "url": "https://bless.rgoswami.me/",
-    "codeRepository": "https://github.com/HaoZeke/bless",
-    "description": "Fast Rust utility for reviewing, managing, and blessing test snapshots and golden reference outputs.",
-    "author": {
-      "@type": "Person",
-      "name": "Rohit Goswami",
-      "url": "https://rgoswami.me/"
-    }
+    <style>
+  :root {
+    --sy-f-text: "Atkinson Hyperlegible Next Variable", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+    --sy-f-heading: var(--sy-f-text);
+    --sy-f-mono: "JetBrains Mono Variable", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   }
-  </script>
-  <!-- Antics analytics -->
+</style>
+    
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="description" content="bless owns two Cap’n Proto schemas:" />
+<link rel="canonical" href="https://bless.rgoswami.me/reference/capnp-schema.html" />
+<meta property="og:url" content="https://bless.rgoswami.me/reference/capnp-schema.html" />
+<meta property="og:title" content="Cap’n Proto Schema" />
+<meta name="twitter:title" content="Cap’n Proto Schema" />
+<meta property="og:description" content="bless owns two Cap’n Proto schemas:" />
+<meta name="twitter:description" content="bless owns two Cap’n Proto schemas:" />
+<meta property="og:type" content="website" />
+<meta property="og:site_name" content="bless" />
+<meta property="og:image" content="https://bless.rgoswami.me/_static/og-card.png" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta name="twitter:image" content="https://bless.rgoswami.me/_static/og-card.png" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta property="og:image:alt" content="bless" />
+<meta name="twitter:image:alt" content="bless" />
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"SoftwareSourceCode","@id":"https://bless.rgoswami.me/#software","name":"bless","version":"0.5.0","description":"A commandline helper to bless development runs.","url":"https://bless.rgoswami.me/","codeRepository":"https://github.com/HaoZeke/bless","license":"https://spdx.org/licenses/MIT","author":[{"@type":"Person","@id":"https://research.rgoswami.me/#person","name":"Rohit Goswami","url":"https://research.rgoswami.me/","identifier":"https://orcid.org/0000-0002-2393-8056","sameAs":["https://rgoswami.me/","https://research.rgoswami.me/","https://orcid.org/0000-0002-2393-8056","https://github.com/HaoZeke","https://scholar.google.com/citations?user=36gIdJMAAAAJ","https://bsky.app/profile/rgoswami.me"]}],"sameAs":["https://github.com/HaoZeke/bless"]},{"@type":"WebPage","@id":"https://bless.rgoswami.me/reference/capnp-schema.html#webpage","name":"Cap\u2019n Proto Schema","description":"bless owns two Cap\u2019n Proto schemas:","url":"https://bless.rgoswami.me/reference/capnp-schema.html","inLanguage":"en","isPartOf":{"@type":"WebSite","@id":"https://bless.rgoswami.me/#website","name":"bless","url":"https://bless.rgoswami.me/"}},{"@type":"BreadcrumbList","@id":"https://bless.rgoswami.me/reference/capnp-schema.html#breadcrumb","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://bless.rgoswami.me/"},{"@type":"ListItem","position":2,"name":"Reference","item":"https://bless.rgoswami.me/reference.html"},{"@type":"ListItem","position":3,"name":"Cap\u2019n Proto Schema","item":"https://bless.rgoswami.me/reference/capnp-schema.html"}]}]}</script>
 <script defer src="https://antics-api.turtletech.us/antics.js" data-token="2142155661ce6322c431837ab96f0c9a" data-errors="true"></script>
-<script>window.antics=window.antics||{event:function(){}};document.addEventListener('click',function(e){var a=e.target.closest('a');if(a&&a.hostname!==location.hostname)antics.event('Outbound Link',{url:a.href})});</script>
+<script>window.antics=window.antics||{event:function(){}};document.addEventListener('click',function(e){var a=e.target.closest('a');if(a&&a.hostname&&a.hostname!==location.hostname)antics.event('Outbound Link',{url:a.href});});</script>
 <script defer src="https://snapper.turtletech.us/sembr.js" data-sembr-engine="wasm"></script>
-<style>
-.manual-services{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:.5rem 1rem;padding:1rem 0;max-width:100%;box-sizing:border-box}
-.manual-services a{display:inline-flex;align-items:center;min-height:44px;max-width:100%}
-.manual-services img{max-width:100%;height:auto}
-html:not([data-sembr]) .manual-services .sembr-toggle{display:none}
-.manual-services button.sembr-toggle{min-height:44px;white-space:normal;color:inherit}
-.manual-services :focus-visible{outline:2px solid currentColor;outline-offset:3px}
-.manual-services .service-provider{font-size:.9em;text-decoration:underline}
-@media(max-width:44rem){
-  article,main,.document,.navigation-next,.navigation-prev,.rgdesc-hero span,.rgdesc-btn{min-width:0;overflow-wrap:anywhere}
-  :is(article,main,.document) :is(code,.literal,.sig,.sig-param,.pre):not(pre *){white-space:normal;overflow-wrap:anywhere}
-  .navigation-next,.navigation-prev,.navigation-title,.navigation-prev span,.navigation-next span{min-width:0;white-space:normal;overflow-wrap:anywhere}
-  :is(article,main,.document) pre{max-width:100%;overflow-x:auto}
-  :is(article,main,.document) table{display:block;max-width:100%;overflow-x:auto}
-}
-</style></head>
+</head>
 <body><div class="sy-head">
   <div class="sy-head-blur"></div>
   <div class="sy-head-inner sy-container mx-auto">
     <a class="sy-head-brand" href="../index.html">
-      <img class="light-logo" src="../_static/bless_logo.png" alt="bless" height="28" loading="lazy" />
-      <img class="dark-logo" src="../_static/bless_logo.png" alt="bless" height="28" loading="lazy" />
+      
+      
       <strong>bless</strong>
     </a>
     <div class="sy-head-nav" id="head-nav">
-      <nav class="sy-head-links"></nav>
+      <nav class="sy-head-links"><ul><li class="link"><a href="../tutorials/quickstart.html">Tutorials</a></li><li class="link"><a href="../howto/verify-a-run.html">How-to</a></li><li class="link"><a href="cli.html">Reference</a></li>
+      <li class="link"><button class="js-menu" type="button" id="nav-trigger-4" aria-controls="nav-children-4">
+            <span>Ecosystem</span>
+            <i class="i-lucide chevron-down"></i>
+          </button>
+        <ul id="nav-children-4" aria-labelledby="nav-trigger-4"><li><a href="https://research.rgoswami.me/software/">
+                <span>Research Portal</span>
+                <small>Research software catalog</small>
+              </a></li><li><a href="https://scimap.rgoswami.me/">
+                <span>SciMap</span>
+                <small>Research software and its dependencies</small>
+              </a></li><li><a href="https://eondocs.org/">
+                <span>eOn</span>
+                <small>Saddle searches on potential energy surfaces</small>
+              </a></li><li><a href="https://gpridge.rgoswami.me/">
+                <span>GPRidge</span>
+                <small>Gaussian-process minimum-energy paths and saddles</small>
+              </a></li><li><a href="https://rgpot.rgoswami.me/">
+                <span>rgpot</span>
+                <small>Universal RPC potential interface</small>
+              </a></li><li><a href="https://rgconf.rgoswami.me/">
+                <span>rgconf</span>
+                <small>Cap'n Proto configuration schema, 8-layer resolver, and RFC 9162 provenance</small>
+              </a></li><li><a href="https://rgdesc.rgoswami.me/">
+                <span>rgdesc</span>
+                <small>Differentiable atomistic structural descriptors and pullback geometry</small>
+              </a></li><li><a href="https://rgmin.rgoswami.me/">
+                <span>rgmin</span>
+                <small>Local first-order minimization over eindir objectives</small>
+              </a></li><li><a href="https://rgsaddle.rgoswami.me/">
+                <span>rgsaddle</span>
+                <small>Saddle-point band, minimum-mode, and IRC sessions over rgmin</small>
+              </a></li><li><a href="https://cpmdc.rgoswami.me/">
+                <span>cpmdc</span>
+                <small>Stable C ABI and Cap'n Proto interface for embedding OpenCPMD</small>
+              </a></li><li><a href="https://rgsafemath.rgoswami.me/">
+                <span>rgsafemath</span>
+                <small>Safe numeric helpers for scientific code</small>
+              </a></li><li><a href="https://docs.dseams.info/">
+                <span>d-SEAMS</span>
+                <small>Molecular structure analysis</small>
+              </a></li><li><a href="https://rgpycrumbs.rgoswami.me/">
+                <span>rgpycrumbs</span>
+                <small>Small Python helpers for scientific workflows</small>
+              </a></li><li><a href="https://chemparseplot.rgoswami.me/">
+                <span>chemparseplot</span>
+                <small>Parse and plot computational chemistry output</small>
+              </a></li><li><a href="https://anneal.rgoswami.me/">
+                <span>anneal</span>
+                <small>Simulated annealing utilities</small>
+              </a></li><li><a href="https://rsx.rgoswami.me/">
+                <span>rsx-rs</span>
+                <small>Streaming RAD-seq sex determination toolkit</small>
+              </a></li></ul>
+      </li></ul></nav>
       <div class="sy-head-extra flex items-center print:hidden"><form class="searchbox flex items-center" action="../search.html" method="get">
   <input type="text" name="q" placeholder="Search" />
   <kbd>/</kbd>
@@ -105,12 +137,13 @@ data-aria-dark="Switch to auto color mode">
   <aside id="lside" class="sy-lside md:w-72 md:shrink-0 print:hidden">
     <div class="sy-lside-inner md:sticky">
       <div class="sy-scrollbar p-6">
-        <div class="globaltoc" data-expand-depth="2"><p class="caption" role="heading" aria-level="3"><span class="caption-text">Tutorials</span></p>
+        <div class="globaltoc" data-expand-depth="1"><p class="caption" role="heading" aria-level="3"><span class="caption-text">Tutorials</span></p>
 <ul>
 <li class="toctree-l1 _expand"><a class="reference internal" href="../tutorials/quickstart.html">Quickstart</a></li>
 </ul>
 <p class="caption" role="heading" aria-level="3"><span class="caption-text">How-to guides</span></p>
 <ul>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../howto/verify-a-run.html">Check a run after moving its logs</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="../howto/mongodb-setup.html">Store logs in MongoDB</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="../howto/serve-mode.html">Stream logs to a central server</a></li>
 </ul>
@@ -180,7 +213,7 @@ data-aria-dark="Switch to auto color mode">
   </span>
 </a><div class="edit-this-page">
   <a href="https://github.com/HaoZeke/bless/blob/main/docs/orgmode/reference/capnp-schema.org">Edit this page</a>
-</div><div id="ethical-ad-placement" data-ea-publisher="readthedocs"></div></div>
+</div></div>
   </aside>
   <div class="rside-overlay js-menu" role="button" aria-label="Close Table of Contents" aria-controls="rside" aria-expanded="false"></div>
   <main class="sy-main w-full max-sm:max-w-full print:pt-6">
@@ -208,72 +241,30 @@ data-aria-dark="Switch to auto color mode">
   </div>
 </div><div class="flex flex-col break-words justify-between">
       <div class="relative min-w-0 max-w-6xl px-6 pb-6 pt-8 xl:px-12">
-  <div class="copy-page-wrapper relative pb-4 lg:absolute lg:top-8 lg:right-6 xl:right-12">
-  <div id="copy-page-trigger">
-    <button
-      type="button"
-      class="js-copy px-3 py-1 inline-flex items-center gap-1"
-      data-url="https://bless.rgoswami.me/_sources/reference/capnp-schema.rst.txt"
-    >
-      <i class="i-lucide" data-icon="copy"></i>
-      <span>Copy page</span>
-    </button>
-    <button class="js-menu px-2 py-1" type="button" aria-label="More actions"
-      aria-haspopup="menu" aria-expanded="false" aria-controls="copy-page-content">
-      <i class="i-lucide chevron-down"></i>
-    </button>
-  </div>
-  <div id="copy-page-content" role="menu" aria-orientation="vertical" aria-hidden="true">
-    <div role="presentation">
-      <div class="flex flex-col" role="group">
-        <button class="js-copy" type="button" role="menuitem"
-          data-url="https://bless.rgoswami.me/_sources/reference/capnp-schema.rst.txt">
-          <span class="iconify-icon">
-            <i class="i-lucide" data-icon="copy"></i>
-          </span>
-          <span>Copy page</span>
-        </button>
-        <a role="menuitem" href="https://bless.rgoswami.me/_sources/reference/capnp-schema.rst.txt" target="_blank" rel="nofollow"><iconify-icon icon="bi:code-slash"></iconify-icon>
-            <span>View Source</span></a><a role="menuitem" href="https://chatgpt.com/?hints=search&q=Read%20https%3A//bless.rgoswami.me/_sources/reference/capnp-schema.rst.txt%20so%20I%20can%20ask%20questions%20about%20it." target="_blank" rel="nofollow">
-          <iconify-icon icon="bi:openai"></iconify-icon>
-          <span>Open in ChatGPT</span>
-        </a><a role="menuitem" href="https://claude.ai/new?q=Read%20https%3A//bless.rgoswami.me/_sources/reference/capnp-schema.rst.txt%20so%20I%20can%20ask%20questions%20about%20it." target="_blank" rel="nofollow">
-          <iconify-icon icon="bi:claude"></iconify-icon>
-          <span>Open in Claude</span>
-        </a></div>
-    </div>
-  </div>
-</div><article class="yue dark-code" role="main">
+  <article class="yue dark-code" role="main">
           <section id="cap-n-proto-schema">
-<h1>Cap’n Proto Schema<a class="headerlink" href="#cap-n-proto-schema" title="Link to this heading">¶</a></h1>
-<blockquote>
-<div><dl class="field-list simple">
-<dt class="field-odd">Author<span class="colon">:</span></dt>
-<dd class="field-odd"><p>Rohit Goswami</p>
-</dd>
-</dl>
-</div></blockquote>
+<h1>Cap’n Proto Schema<a class="headerlink" href="#cap-n-proto-schema" title="Link to this heading">#</a></h1>
 <section id="overview">
-<h2>Overview<a class="headerlink" href="#overview" title="Link to this heading">¶</a></h2>
+<h2>Overview<a class="headerlink" href="#overview" title="Link to this heading">#</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">bless</span></code> owns two Cap’n Proto schemas:</p>
 <ul class="simple">
-<li><p><code class="docutils literal notranslate"><span class="pre">schema/bless_receipt.capnp</span></code> (unconditional) – canonical binary
+<li><p><code class="docutils literal notranslate"><span class="pre">schema/bless_receipt.capnp</span></code> (unconditional) -- canonical binary
 <code class="docutils literal notranslate"><span class="pre">RunReceipt</span></code> written by <code class="docutils literal notranslate"><span class="pre">--receipt</span> <span class="pre">PATH</span></code> and decoded by
 <code class="docutils literal notranslate"><span class="pre">bless</span> <span class="pre">receipt</span> <span class="pre">PATH</span></code>.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">schema/bless_log.capnp</span></code> (<code class="docutils literal notranslate"><span class="pre">--features</span> <span class="pre">serve</span></code>) – serve mode RPC
+<li><p><code class="docutils literal notranslate"><span class="pre">schema/bless_log.capnp</span></code> (<code class="docutils literal notranslate"><span class="pre">--features</span> <span class="pre">serve</span></code>) -- serve mode RPC
 protocol using the capability pattern: clients open a session and
 receive a <code class="docutils literal notranslate"><span class="pre">LogSink</span></code> capability scoped to that session.</p></li>
 </ul>
 </section>
 <section id="runreceipt-schema-schema-bless-receipt-capnp">
-<h2>RunReceipt schema (<code class="docutils literal notranslate"><span class="pre">schema/bless_receipt.capnp</span></code>)<a class="headerlink" href="#runreceipt-schema-schema-bless-receipt-capnp" title="Link to this heading">¶</a></h2>
+<h2>RunReceipt schema (<code class="docutils literal notranslate"><span class="pre">schema/bless_receipt.capnp</span></code>)<a class="headerlink" href="#runreceipt-schema-schema-bless-receipt-capnp" title="Link to this heading">#</a></h2>
 <p>File ID: <code class="docutils literal notranslate"><span class="pre">&#64;0xc44a417484848b35;</span></code> (<code class="docutils literal notranslate"><span class="pre">receiptSchemaVersion</span> <span class="pre">=</span> <span class="pre">1</span></code>).</p>
 <p>Every reader enforces a 64 KiB frame ceiling, explicit Cap’n Proto
 traversal (<code class="docutils literal notranslate"><span class="pre">4096</span></code> words) and nesting (<code class="docutils literal notranslate"><span class="pre">8</span></code>) limits, zero trailing bytes,
 non-unset <code class="docutils literal notranslate"><span class="pre">StreamKind</span></code>, 32-byte FIPS 180-4 SHA-256 digests, and zero
 binary-to-JSON fallback.</p>
 <section id="streamkind-enum">
-<h3>StreamKind (enum)<a class="headerlink" href="#streamkind-enum" title="Link to this heading">¶</a></h3>
+<h3>StreamKind (enum)<a class="headerlink" href="#streamkind-enum" title="Link to this heading">#</a></h3>
 <div class="table-wrapper docutils container">
 <table class="docutils align-default">
 <thead>
@@ -304,7 +295,7 @@ binary-to-JSON fallback.</p>
 </div>
 </section>
 <section id="logartifact">
-<h3>LogArtifact<a class="headerlink" href="#logartifact" title="Link to this heading">¶</a></h3>
+<h3>LogArtifact<a class="headerlink" href="#logartifact" title="Link to this heading">#</a></h3>
 <div class="table-wrapper docutils container">
 <table class="docutils align-default">
 <thead>
@@ -333,9 +324,14 @@ binary-to-JSON fallback.</p>
 </tbody>
 </table>
 </div>
+<p>A rotated stream has one <code class="docutils literal notranslate"><span class="pre">LogArtifact</span></code> per part, in part order.
+The first path uses the original filename. Later paths carry the part
+number. The size and digest cover each complete gzip file, including the
+header and trailer. The frame size and traversal limits also apply to the
+whole list of parts.</p>
 </section>
 <section id="slurmmeta">
-<h3>SlurmMeta<a class="headerlink" href="#slurmmeta" title="Link to this heading">¶</a></h3>
+<h3>SlurmMeta<a class="headerlink" href="#slurmmeta" title="Link to this heading">#</a></h3>
 <p>Present when at least one <code class="docutils literal notranslate"><span class="pre">SLURM_*</span></code> variable is set in the environment.</p>
 <div class="table-wrapper docutils container">
 <table class="docutils align-default">
@@ -391,7 +387,7 @@ binary-to-JSON fallback.</p>
 </div>
 </section>
 <section id="runreceipt">
-<h3>RunReceipt<a class="headerlink" href="#runreceipt" title="Link to this heading">¶</a></h3>
+<h3>RunReceipt<a class="headerlink" href="#runreceipt" title="Link to this heading">#</a></h3>
 <div class="table-wrapper docutils container">
 <table class="docutils align-default">
 <thead>
@@ -483,9 +479,9 @@ binary-to-JSON fallback.</p>
 </section>
 </section>
 <section id="serve-mode-rpc-schema-schema-bless-log-capnp">
-<h2>Serve mode RPC schema (<code class="docutils literal notranslate"><span class="pre">schema/bless_log.capnp</span></code>)<a class="headerlink" href="#serve-mode-rpc-schema-schema-bless-log-capnp" title="Link to this heading">¶</a></h2>
+<h2>Serve mode RPC schema (<code class="docutils literal notranslate"><span class="pre">schema/bless_log.capnp</span></code>)<a class="headerlink" href="#serve-mode-rpc-schema-schema-bless-log-capnp" title="Link to this heading">#</a></h2>
 <section id="logline">
-<h3>LogLine<a class="headerlink" href="#logline" title="Link to this heading">¶</a></h3>
+<h3>LogLine<a class="headerlink" href="#logline" title="Link to this heading">#</a></h3>
 <p>A single log line with timestamp, level, and message.</p>
 <div class="table-wrapper docutils container">
 <table class="docutils align-default">
@@ -513,7 +509,7 @@ binary-to-JSON fallback.</p>
 </div>
 </section>
 <section id="level-enum">
-<h3>Level (enum)<a class="headerlink" href="#level-enum" title="Link to this heading">¶</a></h3>
+<h3>Level (enum)<a class="headerlink" href="#level-enum" title="Link to this heading">#</a></h3>
 <div class="table-wrapper docutils container">
 <table class="docutils align-default">
 <thead>
@@ -542,7 +538,7 @@ binary-to-JSON fallback.</p>
 </div>
 </section>
 <section id="sessionmeta">
-<h3>SessionMeta<a class="headerlink" href="#sessionmeta" title="Link to this heading">¶</a></h3>
+<h3>SessionMeta<a class="headerlink" href="#sessionmeta" title="Link to this heading">#</a></h3>
 <p>Metadata sent when opening a session.</p>
 <div class="table-wrapper docutils container">
 <table class="docutils align-default">
@@ -582,7 +578,7 @@ binary-to-JSON fallback.</p>
 </div>
 </section>
 <section id="sessionsummary">
-<h3>SessionSummary<a class="headerlink" href="#sessionsummary" title="Link to this heading">¶</a></h3>
+<h3>SessionSummary<a class="headerlink" href="#sessionsummary" title="Link to this heading">#</a></h3>
 <p>Returned by <code class="docutils literal notranslate"><span class="pre">listSessions</span></code>.</p>
 <div class="table-wrapper docutils container">
 <table class="docutils align-default">
@@ -623,9 +619,9 @@ binary-to-JSON fallback.</p>
 </section>
 </section>
 <section id="interfaces">
-<h2>Interfaces<a class="headerlink" href="#interfaces" title="Link to this heading">¶</a></h2>
+<h2>Interfaces<a class="headerlink" href="#interfaces" title="Link to this heading">#</a></h2>
 <section id="blessserver">
-<h3>BlessServer<a class="headerlink" href="#blessserver" title="Link to this heading">¶</a></h3>
+<h3>BlessServer<a class="headerlink" href="#blessserver" title="Link to this heading">#</a></h3>
 <div class="table-wrapper docutils container">
 <table class="docutils align-default">
 <thead>
@@ -648,7 +644,7 @@ binary-to-JSON fallback.</p>
 </div>
 </section>
 <section id="logsink">
-<h3>LogSink<a class="headerlink" href="#logsink" title="Link to this heading">¶</a></h3>
+<h3>LogSink<a class="headerlink" href="#logsink" title="Link to this heading">#</a></h3>
 <div class="table-wrapper docutils container">
 <table class="docutils align-default">
 <thead>
@@ -672,7 +668,7 @@ binary-to-JSON fallback.</p>
 </section>
 </section>
 <section id="data-flow">
-<h2>Data flow<a class="headerlink" href="#data-flow" title="Link to this heading">¶</a></h2>
+<h2>Data flow<a class="headerlink" href="#data-flow" title="Link to this heading">#</a></h2>
 <ol class="arabic simple">
 <li><p>Client connects to server via TCP</p></li>
 <li><p>Client calls <code class="docutils literal notranslate"><span class="pre">openSession</span></code> with metadata</p></li>
@@ -709,26 +705,26 @@ binary-to-JSON fallback.</p>
 </div>
 <footer class="sy-foot">
   <div class="sy-foot-inner sy-container mx-auto">
-    <div class="manual-services" role="group" aria-label="Reading, citations and statistics">
-      <a href="https://antics.turtletech.us/share/f39fa7a4-4411-45cf-8385-b5cc5e4ed5e8">
-        <img src="../_static/badges/antics-badge.svg" alt="Stats by Antics" width="172" height="36" loading="lazy" referrerpolicy="no-referrer">
-      </a>
-      <a href="https://scimap.rgoswami.me/reports/bless#adoption">
-        <img src="../_static/badges/meerkat-badge.svg" alt="Tracked with Meerkat" width="188" height="36" loading="lazy" referrerpolicy="no-referrer">
-      </a>
-      <a href="https://scimap.rgoswami.me/reports/bless#citation">
-        <img src="../_static/badges/ookcite-badge.svg" alt="Cite with OokCite" width="172" height="36" loading="lazy" referrerpolicy="no-referrer">
-      </a>
-      <a href="https://snapper.turtletech.us/community/">
-        <img src="../_static/badges/snapper-badge.svg" alt="Read with Snapper" width="172" height="36" loading="lazy" referrerpolicy="no-referrer">
-      </a>
-      <button type="button" class="sembr-toggle" aria-pressed="false">
-        One sentence per line <span class="sembr-state">off</span>
-      </button>
-      <a class="service-provider" href="https://turtletech.us/">TurtleTech ehf</a>
-    </div>
+    <div class="meerkat-services" role="group" aria-label="Reading, citations and statistics">
+  <a href="https://antics.turtletech.us/share/f39fa7a4-4411-45cf-8385-b5cc5e4ed5e8">
+    <img src="../_static/badges/antics-badge.svg" alt="Stats by Antics" width="172" height="36" loading="lazy">
+  </a>
+  <a href="https://scimap.rgoswami.me/reports/bless#adoption">
+    <img src="../_static/badges/meerkat-badge.svg" alt="Tracked with Meerkat" width="188" height="36" loading="lazy">
+  </a>
+  <a href="https://scimap.rgoswami.me/reports/bless#citation">
+    <img src="../_static/badges/ookcite-badge.svg" alt="Cite with OokCite" width="172" height="36" loading="lazy">
+  </a>
+  <a href="https://snapper.turtletech.us/community/">
+    <img src="../_static/badges/snapper-badge.svg" alt="Read with Snapper" width="172" height="36" loading="lazy">
+  </a>
+  <button type="button" class="sembr-toggle" aria-pressed="false">
+    One sentence per line <span class="sembr-state">off</span>
+  </button>
+  <a class="service-provider" href="https://turtletech.us/">TurtleTech ehf</a>
+</div>
     <div class="sy-foot-reserved md:flex justify-between items-center">
-      <div class="sy-foot-copyright"><p>2024--present, <a href="https://rgoswami.me">Rohit Goswami</a></p>
+      <div class="sy-foot-copyright"><p>2027, Rohit Goswami</p>
   
   <p>
     Made with
@@ -737,15 +733,20 @@ binary-to-JSON fallback.</p>
     
     <a href="https://shibuya.lepture.com">Shibuya theme</a>.
   </p>
-</div> <div class="sy-foot-socials">
-<a href="https://github.com/HaoZeke/bless" aria-label="GitHub">
-  <iconify-icon icon="simple-icons:github"></iconify-icon>
-</a></div>
+</div>
+      <div class="sy-foot-socials">
+  <a href="https://github.com/HaoZeke/bless" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div>
     </div>
   </div>
 </footer>
       <script src="../_static/documentation_options.js?v=1dd76d02"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
-      <script src="../_static/shibuya.js?v=cac61aee"></script></body>
+      <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
+      <script src="../_static/copybutton.js?v=fc97db16"></script>
+      <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="../_static/design-tabs.js?v=fcb327ea"></script>
+      <script defer="defer" src="../_static/meerkat-events.js?v=51b12565"></script>
+      <script src="../_static/shibuya.js?v=50760d75"></script></body>
 </html>

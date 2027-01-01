@@ -2,82 +2,114 @@
 <html lang="en" data-accent-color="teal" data-content_root="../">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>CLI Reference - bless 0.5.0 documentation</title><link rel="index" title="Index" href="../genindex.html" /><link rel="search" title="Search" href="../search.html" /><link rel="next" title="Log Format" href="log-format.html" /><link rel="prev" title="Stream logs to a central server" href="../howto/serve-mode.html" />
-      <link rel="canonical" href="https://bless.rgoswami.me/reference/cli.html" /><script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>CLI Reference - bless</title><link rel="index" title="Index" href="../genindex.html" /><link rel="search" title="Search" href="../search.html" /><link rel="next" title="Log Format" href="log-format.html" /><link rel="prev" title="Stream logs to a central server" href="../howto/serve-mode.html" />
+      <script>
     function setColorMode(t){let e=document.documentElement;e.setAttribute("data-color-mode",t);let a=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches,s=t;"auto"===t&&(s=a?"dark":"light"),"light"===s?(e.classList.remove("dark"),e.classList.add("light")):(e.classList.remove("light"),e.classList.add("dark"))}
     setColorMode(localStorage._theme||"auto");
   </script><link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=e1a1ceaf" />
-    <link rel="stylesheet" type="text/css" href="../_static/shibuya.css?v=44020203" />
+    <link rel="stylesheet" type="text/css" href="../_static/shibuya.css?v=2ceb65ce" />
+    <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
+    <link rel="stylesheet" type="text/css" href="../_static/meerkat-site.css?v=5295e955" />
+    <link rel="stylesheet" type="text/css" href="../_static/meerkat-services.css?v=572dd5fb" />
+    <link rel="stylesheet" type="text/css" href="../_static/sphinx-design.min.css?v=6a604523" />
+    <link rel="stylesheet" type="text/css" href="../_static/fonts/atkinson-hyperlegible-next@5.3.1/index.css?v=2b35a5a9" />
+    <link rel="stylesheet" type="text/css" href="../_static/fonts/atkinson-hyperlegible-next@5.3.1/wght-italic.css?v=9c735437" />
+    <link rel="stylesheet" type="text/css" href="../_static/fonts/jetbrains-mono@5.3.1/index.css?v=8158df02" />
     <link media="print" rel="stylesheet" type="text/css" href="../_static/print.css?v=20ff2c19" />
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-<style>
-:root {
-  --sy-f-text: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
-  --sy-f-heading: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
-}
-</style>
-    <meta name="description" content="Fast Rust utility for reviewing, managing, and blessing test snapshots and golden reference outputs."/>
-  <meta property="og:type" content="website"/>
-  <meta property="og:site_name" content="bless"/>
-  <meta property="og:url" content="https://bless.rgoswami.me/reference/cli.html"/>
-  <meta property="og:title" content="CLI Reference"/>
-  <meta property="og:description" content="Fast Rust utility for reviewing, managing, and blessing test snapshots and golden reference outputs."/>
-  <meta property="og:image" content="https://bless.rgoswami.me/_static/og-card.png"/>
-  <meta property="og:image:width" content="1200"/>
-  <meta property="og:image:height" content="630"/>
-  <meta name="twitter:card" content="summary_large_image"/>
-  <meta name="twitter:title" content="CLI Reference"/>
-  <meta name="twitter:description" content="Fast Rust utility for reviewing, managing, and blessing test snapshots and golden reference outputs."/>
-  <meta name="twitter:image" content="https://bless.rgoswami.me/_static/og-card.png"/>
-  <script type="application/ld+json">
-  {
-    "@context": "https://schema.org",
-    "@type": "SoftwareApplication",
-    "name": "bless",
-    "applicationCategory": "DeveloperApplication",
-    "operatingSystem": "Cross-platform",
-    "url": "https://bless.rgoswami.me/",
-    "codeRepository": "https://github.com/HaoZeke/bless",
-    "description": "Fast Rust utility for reviewing, managing, and blessing test snapshots and golden reference outputs.",
-    "author": {
-      "@type": "Person",
-      "name": "Rohit Goswami",
-      "url": "https://rgoswami.me/"
-    }
+    <style>
+  :root {
+    --sy-f-text: "Atkinson Hyperlegible Next Variable", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+    --sy-f-heading: var(--sy-f-text);
+    --sy-f-mono: "JetBrains Mono Variable", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   }
-  </script>
-  <!-- Antics analytics -->
+</style>
+    
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="description" content="Read a single UTF-8 JSON object from the named regular file, up to 64 KiB. The command reads no configuration file by default." />
+<link rel="canonical" href="https://bless.rgoswami.me/reference/cli.html" />
+<meta property="og:url" content="https://bless.rgoswami.me/reference/cli.html" />
+<meta property="og:title" content="CLI Reference" />
+<meta name="twitter:title" content="CLI Reference" />
+<meta property="og:description" content="Read a single UTF-8 JSON object from the named regular file, up to 64 KiB. The command reads no configuration file by default." />
+<meta name="twitter:description" content="Read a single UTF-8 JSON object from the named regular file, up to 64 KiB. The command reads no configuration file by default." />
+<meta property="og:type" content="website" />
+<meta property="og:site_name" content="bless" />
+<meta property="og:image" content="https://bless.rgoswami.me/_static/og-card.png" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta name="twitter:image" content="https://bless.rgoswami.me/_static/og-card.png" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta property="og:image:alt" content="bless" />
+<meta name="twitter:image:alt" content="bless" />
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"SoftwareSourceCode","@id":"https://bless.rgoswami.me/#software","name":"bless","version":"0.5.0","description":"A commandline helper to bless development runs.","url":"https://bless.rgoswami.me/","codeRepository":"https://github.com/HaoZeke/bless","license":"https://spdx.org/licenses/MIT","author":[{"@type":"Person","@id":"https://research.rgoswami.me/#person","name":"Rohit Goswami","url":"https://research.rgoswami.me/","identifier":"https://orcid.org/0000-0002-2393-8056","sameAs":["https://rgoswami.me/","https://research.rgoswami.me/","https://orcid.org/0000-0002-2393-8056","https://github.com/HaoZeke","https://scholar.google.com/citations?user=36gIdJMAAAAJ","https://bsky.app/profile/rgoswami.me"]}],"sameAs":["https://github.com/HaoZeke/bless"]},{"@type":"WebPage","@id":"https://bless.rgoswami.me/reference/cli.html#webpage","name":"CLI Reference","description":"Read a single UTF-8 JSON object from the named regular file, up to 64 KiB. The command reads no configuration file by default.","url":"https://bless.rgoswami.me/reference/cli.html","inLanguage":"en","isPartOf":{"@type":"WebSite","@id":"https://bless.rgoswami.me/#website","name":"bless","url":"https://bless.rgoswami.me/"}},{"@type":"BreadcrumbList","@id":"https://bless.rgoswami.me/reference/cli.html#breadcrumb","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://bless.rgoswami.me/"},{"@type":"ListItem","position":2,"name":"Reference","item":"https://bless.rgoswami.me/reference.html"},{"@type":"ListItem","position":3,"name":"CLI Reference","item":"https://bless.rgoswami.me/reference/cli.html"}]}]}</script>
 <script defer src="https://antics-api.turtletech.us/antics.js" data-token="2142155661ce6322c431837ab96f0c9a" data-errors="true"></script>
-<script>window.antics=window.antics||{event:function(){}};document.addEventListener('click',function(e){var a=e.target.closest('a');if(a&&a.hostname!==location.hostname)antics.event('Outbound Link',{url:a.href})});</script>
+<script>window.antics=window.antics||{event:function(){}};document.addEventListener('click',function(e){var a=e.target.closest('a');if(a&&a.hostname&&a.hostname!==location.hostname)antics.event('Outbound Link',{url:a.href});});</script>
 <script defer src="https://snapper.turtletech.us/sembr.js" data-sembr-engine="wasm"></script>
-<style>
-.manual-services{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:.5rem 1rem;padding:1rem 0;max-width:100%;box-sizing:border-box}
-.manual-services a{display:inline-flex;align-items:center;min-height:44px;max-width:100%}
-.manual-services img{max-width:100%;height:auto}
-html:not([data-sembr]) .manual-services .sembr-toggle{display:none}
-.manual-services button.sembr-toggle{min-height:44px;white-space:normal;color:inherit}
-.manual-services :focus-visible{outline:2px solid currentColor;outline-offset:3px}
-.manual-services .service-provider{font-size:.9em;text-decoration:underline}
-@media(max-width:44rem){
-  article,main,.document,.navigation-next,.navigation-prev,.rgdesc-hero span,.rgdesc-btn{min-width:0;overflow-wrap:anywhere}
-  :is(article,main,.document) :is(code,.literal,.sig,.sig-param,.pre):not(pre *){white-space:normal;overflow-wrap:anywhere}
-  .navigation-next,.navigation-prev,.navigation-title,.navigation-prev span,.navigation-next span{min-width:0;white-space:normal;overflow-wrap:anywhere}
-  :is(article,main,.document) pre{max-width:100%;overflow-x:auto}
-  :is(article,main,.document) table{display:block;max-width:100%;overflow-x:auto}
-}
-</style></head>
+</head>
 <body><div class="sy-head">
   <div class="sy-head-blur"></div>
   <div class="sy-head-inner sy-container mx-auto">
     <a class="sy-head-brand" href="../index.html">
-      <img class="light-logo" src="../_static/bless_logo.png" alt="bless" height="28" loading="lazy" />
-      <img class="dark-logo" src="../_static/bless_logo.png" alt="bless" height="28" loading="lazy" />
+      
+      
       <strong>bless</strong>
     </a>
     <div class="sy-head-nav" id="head-nav">
-      <nav class="sy-head-links"></nav>
+      <nav class="sy-head-links"><ul><li class="link"><a href="../tutorials/quickstart.html">Tutorials</a></li><li class="link"><a href="../howto/verify-a-run.html">How-to</a></li><li class="link"><a href="#">Reference</a></li>
+      <li class="link"><button class="js-menu" type="button" id="nav-trigger-4" aria-controls="nav-children-4">
+            <span>Ecosystem</span>
+            <i class="i-lucide chevron-down"></i>
+          </button>
+        <ul id="nav-children-4" aria-labelledby="nav-trigger-4"><li><a href="https://research.rgoswami.me/software/">
+                <span>Research Portal</span>
+                <small>Research software catalog</small>
+              </a></li><li><a href="https://scimap.rgoswami.me/">
+                <span>SciMap</span>
+                <small>Research software and its dependencies</small>
+              </a></li><li><a href="https://eondocs.org/">
+                <span>eOn</span>
+                <small>Saddle searches on potential energy surfaces</small>
+              </a></li><li><a href="https://gpridge.rgoswami.me/">
+                <span>GPRidge</span>
+                <small>Gaussian-process minimum-energy paths and saddles</small>
+              </a></li><li><a href="https://rgpot.rgoswami.me/">
+                <span>rgpot</span>
+                <small>Universal RPC potential interface</small>
+              </a></li><li><a href="https://rgconf.rgoswami.me/">
+                <span>rgconf</span>
+                <small>Cap'n Proto configuration schema, 8-layer resolver, and RFC 9162 provenance</small>
+              </a></li><li><a href="https://rgdesc.rgoswami.me/">
+                <span>rgdesc</span>
+                <small>Differentiable atomistic structural descriptors and pullback geometry</small>
+              </a></li><li><a href="https://rgmin.rgoswami.me/">
+                <span>rgmin</span>
+                <small>Local first-order minimization over eindir objectives</small>
+              </a></li><li><a href="https://rgsaddle.rgoswami.me/">
+                <span>rgsaddle</span>
+                <small>Saddle-point band, minimum-mode, and IRC sessions over rgmin</small>
+              </a></li><li><a href="https://cpmdc.rgoswami.me/">
+                <span>cpmdc</span>
+                <small>Stable C ABI and Cap'n Proto interface for embedding OpenCPMD</small>
+              </a></li><li><a href="https://rgsafemath.rgoswami.me/">
+                <span>rgsafemath</span>
+                <small>Safe numeric helpers for scientific code</small>
+              </a></li><li><a href="https://docs.dseams.info/">
+                <span>d-SEAMS</span>
+                <small>Molecular structure analysis</small>
+              </a></li><li><a href="https://rgpycrumbs.rgoswami.me/">
+                <span>rgpycrumbs</span>
+                <small>Small Python helpers for scientific workflows</small>
+              </a></li><li><a href="https://chemparseplot.rgoswami.me/">
+                <span>chemparseplot</span>
+                <small>Parse and plot computational chemistry output</small>
+              </a></li><li><a href="https://anneal.rgoswami.me/">
+                <span>anneal</span>
+                <small>Simulated annealing utilities</small>
+              </a></li><li><a href="https://rsx.rgoswami.me/">
+                <span>rsx-rs</span>
+                <small>Streaming RAD-seq sex determination toolkit</small>
+              </a></li></ul>
+      </li></ul></nav>
       <div class="sy-head-extra flex items-center print:hidden"><form class="searchbox flex items-center" action="../search.html" method="get">
   <input type="text" name="q" placeholder="Search" />
   <kbd>/</kbd>
@@ -105,12 +137,13 @@ data-aria-dark="Switch to auto color mode">
   <aside id="lside" class="sy-lside md:w-72 md:shrink-0 print:hidden">
     <div class="sy-lside-inner md:sticky">
       <div class="sy-scrollbar p-6">
-        <div class="globaltoc" data-expand-depth="2"><p class="caption" role="heading" aria-level="3"><span class="caption-text">Tutorials</span></p>
+        <div class="globaltoc" data-expand-depth="1"><p class="caption" role="heading" aria-level="3"><span class="caption-text">Tutorials</span></p>
 <ul>
 <li class="toctree-l1 _expand"><a class="reference internal" href="../tutorials/quickstart.html">Quickstart</a></li>
 </ul>
 <p class="caption" role="heading" aria-level="3"><span class="caption-text">How-to guides</span></p>
 <ul>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../howto/verify-a-run.html">Check a run after moving its logs</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="../howto/mongodb-setup.html">Store logs in MongoDB</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="../howto/serve-mode.html">Stream logs to a central server</a></li>
 </ul>
@@ -137,6 +170,9 @@ data-aria-dark="Switch to auto color mode">
     <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
 <li><a class="reference internal" href="#synopsis">Synopsis</a></li>
 <li><a class="reference internal" href="#options">Options</a><ul>
+<li><a class="reference internal" href="#config-path"><code class="docutils literal notranslate"><span class="pre">--config</span> <span class="pre">PATH</span></code></a></li>
+<li><a class="reference internal" href="#cwd-dir"><code class="docutils literal notranslate"><span class="pre">--cwd</span> <span class="pre">DIR</span></code></a></li>
+<li><a class="reference internal" href="#rotate-bytes-bytes"><code class="docutils literal notranslate"><span class="pre">--rotate-bytes</span> <span class="pre">BYTES</span></code></a></li>
 <li><a class="reference internal" href="#label-label"><code class="docutils literal notranslate"><span class="pre">--label</span> <span class="pre">&lt;LABEL&gt;</span></code></a></li>
 <li><a class="reference internal" href="#dir-dir"><code class="docutils literal notranslate"><span class="pre">--dir</span> <span class="pre">&lt;DIR&gt;</span></code></a></li>
 <li><a class="reference internal" href="#receipt-path"><code class="docutils literal notranslate"><span class="pre">--receipt</span> <span class="pre">&lt;PATH&gt;</span></code></a></li>
@@ -155,6 +191,7 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#show-id"><code class="docutils literal notranslate"><span class="pre">show</span> <span class="pre">&lt;id&gt;</span></code></a></li>
 <li><a class="reference internal" href="#fetch-id"><code class="docutils literal notranslate"><span class="pre">fetch</span> <span class="pre">&lt;id&gt;</span></code></a></li>
 <li><a class="reference internal" href="#receipt-path-json"><code class="docutils literal notranslate"><span class="pre">receipt</span> <span class="pre">&lt;PATH&gt;</span> <span class="pre">[--json]</span></code></a></li>
+<li><a class="reference internal" href="#verify-path-and-pack-path-o-file"><code class="docutils literal notranslate"><span class="pre">verify</span> <span class="pre">PATH</span></code> and <code class="docutils literal notranslate"><span class="pre">pack</span> <span class="pre">PATH</span> <span class="pre">-o</span> <span class="pre">FILE</span></code></a></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#mongodb-options">MongoDB options</a><ul>
@@ -195,7 +232,7 @@ data-aria-dark="Switch to auto color mode">
   </span>
 </a><div class="edit-this-page">
   <a href="https://github.com/HaoZeke/bless/blob/main/docs/orgmode/reference/cli.org">Edit this page</a>
-</div><div id="ethical-ad-placement" data-ea-publisher="readthedocs"></div></div>
+</div></div>
   </aside>
   <div class="rside-overlay js-menu" role="button" aria-label="Close Table of Contents" aria-controls="rside" aria-expanded="false"></div>
   <main class="sy-main w-full max-sm:max-w-full print:pt-6">
@@ -223,104 +260,111 @@ data-aria-dark="Switch to auto color mode">
   </div>
 </div><div class="flex flex-col break-words justify-between">
       <div class="relative min-w-0 max-w-6xl px-6 pb-6 pt-8 xl:px-12">
-  <div class="copy-page-wrapper relative pb-4 lg:absolute lg:top-8 lg:right-6 xl:right-12">
-  <div id="copy-page-trigger">
-    <button
-      type="button"
-      class="js-copy px-3 py-1 inline-flex items-center gap-1"
-      data-url="https://bless.rgoswami.me/_sources/reference/cli.rst.txt"
-    >
-      <i class="i-lucide" data-icon="copy"></i>
-      <span>Copy page</span>
-    </button>
-    <button class="js-menu px-2 py-1" type="button" aria-label="More actions"
-      aria-haspopup="menu" aria-expanded="false" aria-controls="copy-page-content">
-      <i class="i-lucide chevron-down"></i>
-    </button>
-  </div>
-  <div id="copy-page-content" role="menu" aria-orientation="vertical" aria-hidden="true">
-    <div role="presentation">
-      <div class="flex flex-col" role="group">
-        <button class="js-copy" type="button" role="menuitem"
-          data-url="https://bless.rgoswami.me/_sources/reference/cli.rst.txt">
-          <span class="iconify-icon">
-            <i class="i-lucide" data-icon="copy"></i>
-          </span>
-          <span>Copy page</span>
-        </button>
-        <a role="menuitem" href="https://bless.rgoswami.me/_sources/reference/cli.rst.txt" target="_blank" rel="nofollow"><iconify-icon icon="bi:code-slash"></iconify-icon>
-            <span>View Source</span></a><a role="menuitem" href="https://chatgpt.com/?hints=search&q=Read%20https%3A//bless.rgoswami.me/_sources/reference/cli.rst.txt%20so%20I%20can%20ask%20questions%20about%20it." target="_blank" rel="nofollow">
-          <iconify-icon icon="bi:openai"></iconify-icon>
-          <span>Open in ChatGPT</span>
-        </a><a role="menuitem" href="https://claude.ai/new?q=Read%20https%3A//bless.rgoswami.me/_sources/reference/cli.rst.txt%20so%20I%20can%20ask%20questions%20about%20it." target="_blank" rel="nofollow">
-          <iconify-icon icon="bi:claude"></iconify-icon>
-          <span>Open in Claude</span>
-        </a></div>
-    </div>
-  </div>
-</div><article class="yue dark-code" role="main">
+  <article class="yue dark-code" role="main">
           <section id="cli-reference">
-<h1>CLI Reference<a class="headerlink" href="#cli-reference" title="Link to this heading">¶</a></h1>
-<blockquote>
-<div><dl class="field-list simple">
-<dt class="field-odd">Author<span class="colon">:</span></dt>
-<dd class="field-odd"><p>Rohit Goswami</p>
-</dd>
-</dl>
-</div></blockquote>
+<h1>CLI Reference<a class="headerlink" href="#cli-reference" title="Link to this heading">#</a></h1>
 <section id="synopsis">
-<h2>Synopsis<a class="headerlink" href="#synopsis" title="Link to this heading">¶</a></h2>
+<h2>Synopsis<a class="headerlink" href="#synopsis" title="Link to this heading">#</a></h2>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="n">bless</span> <span class="p">[</span><span class="n">OPTIONS</span><span class="p">]</span> <span class="o">--</span> <span class="n">COMMAND</span> <span class="p">[</span><span class="n">ARGS</span><span class="o">...</span><span class="p">]</span>
 </span><span data-line="2"><span class="n">bless</span> <span class="o">--</span><span class="n">serve</span> <span class="n">ADDR</span>
 </span><span data-line="3"><span class="n">bless</span> <span class="p">[</span><span class="o">--</span><span class="nb">dir</span> <span class="n">DIR</span><span class="p">]</span> <span class="n">ls</span>
 </span><span data-line="4"><span class="n">bless</span> <span class="p">[</span><span class="o">--</span><span class="nb">dir</span> <span class="n">DIR</span><span class="p">]</span> <span class="n">show</span> <span class="o">&lt;</span><span class="nb">id</span><span class="o">&gt;</span>
 </span><span data-line="5"><span class="n">bless</span> <span class="p">[</span><span class="o">--</span><span class="nb">dir</span> <span class="n">DIR</span><span class="p">]</span> <span class="n">fetch</span> <span class="o">&lt;</span><span class="nb">id</span><span class="o">&gt;</span> <span class="p">[</span><span class="o">-</span><span class="n">o</span> <span class="n">PATH</span><span class="p">]</span>
 </span><span data-line="6"><span class="n">bless</span> <span class="n">receipt</span> <span class="o">&lt;</span><span class="n">PATH</span><span class="o">&gt;</span> <span class="p">[</span><span class="o">--</span><span class="n">json</span><span class="p">]</span>
+</span><span data-line="7"><span class="n">bless</span> <span class="p">[</span><span class="o">--</span><span class="nb">dir</span> <span class="n">DIR</span><span class="p">]</span> <span class="n">verify</span> <span class="o">&lt;</span><span class="n">PATH</span><span class="o">&gt;</span> <span class="p">[</span><span class="o">--</span><span class="n">json</span><span class="p">]</span> <span class="p">[</span><span class="n">CHECKS</span><span class="p">]</span>
+</span><span data-line="8"><span class="n">bless</span> <span class="p">[</span><span class="o">--</span><span class="nb">dir</span> <span class="n">DIR</span><span class="p">]</span> <span class="n">pack</span> <span class="o">&lt;</span><span class="n">PATH</span><span class="o">&gt;</span> <span class="o">-</span><span class="n">o</span> <span class="o">&lt;</span><span class="n">FILE</span><span class="o">&gt;</span> <span class="p">[</span><span class="n">CHECKS</span><span class="p">]</span>
 </span></pre></div>
 </div>
 </section>
 <section id="options">
-<h2>Options<a class="headerlink" href="#options" title="Link to this heading">¶</a></h2>
+<h2>Options<a class="headerlink" href="#options" title="Link to this heading">#</a></h2>
+<section id="config-path">
+<h3><code class="docutils literal notranslate"><span class="pre">--config</span> <span class="pre">PATH</span></code><a class="headerlink" href="#config-path" title="Link to this heading">#</a></h3>
+<p>Read a single UTF-8 JSON object from the named regular file, up to 64 KiB.
+The command reads no configuration file by default. It rejects duplicate
+or unknown fields, trailing content and a symlink in place of the file.</p>
+<div class="highlight-json notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">{</span>
+</span><span data-line="2"><span class="w">  </span><span class="nt">"label"</span><span class="p">:</span><span class="w"> </span><span class="s2">"compile"</span><span class="p">,</span>
+</span><span data-line="3"><span class="w">  </span><span class="nt">"dir"</span><span class="p">:</span><span class="w"> </span><span class="s2">"logs"</span><span class="p">,</span>
+</span><span data-line="4"><span class="w">  </span><span class="nt">"cwd"</span><span class="p">:</span><span class="w"> </span><span class="s2">"src"</span><span class="p">,</span>
+</span><span data-line="5"><span class="w">  </span><span class="nt">"format"</span><span class="p">:</span><span class="w"> </span><span class="s2">"jsonl"</span><span class="p">,</span>
+</span><span data-line="6"><span class="w">  </span><span class="nt">"split"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+</span><span data-line="7"><span class="w">  </span><span class="nt">"no_timestamp"</span><span class="p">:</span><span class="w"> </span><span class="kc">false</span><span class="p">,</span>
+</span><span data-line="8"><span class="w">  </span><span class="nt">"rotate_bytes"</span><span class="p">:</span><span class="w"> </span><span class="mi">67108864</span><span class="p">,</span>
+</span><span data-line="9"><span class="w">  </span><span class="nt">"term_grace_secs"</span><span class="p">:</span><span class="w"> </span><span class="mi">30</span><span class="p">,</span>
+</span><span data-line="10"><span class="w">  </span><span class="nt">"scrub_env"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"BUILD_PASSWORD"</span><span class="p">],</span>
+</span><span data-line="11"><span class="w">  </span><span class="nt">"redact_env"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"BUILD_TOKEN"</span><span class="p">]</span>
+</span><span data-line="12"><span class="p">}</span>
+</span></pre></div>
+</div>
+<p>These are all the supported keys. Omit any key to use the usual default.
+Values supplied for <code class="docutils literal notranslate"><span class="pre">label</span></code>, <code class="docutils literal notranslate"><span class="pre">dir</span></code>, <code class="docutils literal notranslate"><span class="pre">cwd</span></code>, <code class="docutils literal notranslate"><span class="pre">format</span></code>, <code class="docutils literal notranslate"><span class="pre">rotate_bytes</span></code> and
+<code class="docutils literal notranslate"><span class="pre">term_grace_secs</span></code> on the command line take precedence. Either source can
+enable <code class="docutils literal notranslate"><span class="pre">split</span></code> or <code class="docutils literal notranslate"><span class="pre">no_timestamp</span></code>. Both lists of variable names apply.
+The program and its arguments come from the command line.</p>
+</section>
+<section id="cwd-dir">
+<h3><code class="docutils literal notranslate"><span class="pre">--cwd</span> <span class="pre">DIR</span></code><a class="headerlink" href="#cwd-dir" title="Link to this heading">#</a></h3>
+<p>Start the child in this directory. Resolve relative paths from the
+directory where you invoke <code class="docutils literal notranslate"><span class="pre">bless</span></code>. The log and receipt paths stay
+relative to that directory even when the child changes directories.</p>
+</section>
+<section id="rotate-bytes-bytes">
+<h3><code class="docutils literal notranslate"><span class="pre">--rotate-bytes</span> <span class="pre">BYTES</span></code><a class="headerlink" href="#rotate-bytes-bytes" title="Link to this heading">#</a></h3>
+<p>Start another local gzip file when the next formatted record would take
+the current file over this many uncompressed bytes. The threshold must be
+positive. A single large record can exceed it. Each stream rotates on its
+own. The first part keeps its name and later parts use <code class="docutils literal notranslate"><span class="pre">.part000002.log.gz</span></code>
+and successive numbers. Use this option for local capture. MongoDB stores
+one object per stream. See <a class="reference internal" href="../howto/verify-a-run.html"><span class="doc">the transfer guide</span></a> for a worked example.</p>
+</section>
 <section id="label-label">
-<h3><code class="docutils literal notranslate"><span class="pre">--label</span> <span class="pre">&lt;LABEL&gt;</span></code><a class="headerlink" href="#label-label" title="Link to this heading">¶</a></h3>
+<h3><code class="docutils literal notranslate"><span class="pre">--label</span> <span class="pre">&lt;LABEL&gt;</span></code><a class="headerlink" href="#label-label" title="Link to this heading">#</a></h3>
 <p>Label for the run. Used in the output filename and MongoDB metadata.</p>
 <p>Default: <code class="docutils literal notranslate"><span class="pre">default_label</span></code></p>
 </section>
 <section id="dir-dir">
-<h3><code class="docutils literal notranslate"><span class="pre">--dir</span> <span class="pre">&lt;DIR&gt;</span></code><a class="headerlink" href="#dir-dir" title="Link to this heading">¶</a></h3>
+<h3><code class="docutils literal notranslate"><span class="pre">--dir</span> <span class="pre">&lt;DIR&gt;</span></code><a class="headerlink" href="#dir-dir" title="Link to this heading">#</a></h3>
 <p>Directory for default <code class="docutils literal notranslate"><span class="pre">{label}_{uuid}.log.gz</span></code> files when wrapping a
 command (created if missing, ignored when <code class="docutils literal notranslate"><span class="pre">-o</span></code> is set) and target
-directory for <code class="docutils literal notranslate"><span class="pre">ls</span></code>, <code class="docutils literal notranslate"><span class="pre">show</span></code>, and <code class="docutils literal notranslate"><span class="pre">fetch</span></code>.</p>
+directory for <code class="docutils literal notranslate"><span class="pre">ls</span></code>, <code class="docutils literal notranslate"><span class="pre">show</span></code>, <code class="docutils literal notranslate"><span class="pre">fetch</span></code>, <code class="docutils literal notranslate"><span class="pre">verify</span></code> and <code class="docutils literal notranslate"><span class="pre">pack</span></code>.</p>
 </section>
 <section id="receipt-path">
-<h3><code class="docutils literal notranslate"><span class="pre">--receipt</span> <span class="pre">&lt;PATH&gt;</span></code><a class="headerlink" href="#receipt-path" title="Link to this heading">¶</a></h3>
+<h3><code class="docutils literal notranslate"><span class="pre">--receipt</span> <span class="pre">&lt;PATH&gt;</span></code><a class="headerlink" href="#receipt-path" title="Link to this heading">#</a></h3>
 <p>Write an atomic, symlink-safe unpacked Cap’n Proto <code class="docutils literal notranslate"><span class="pre">RunReceipt</span></code>
-(<code class="docutils literal notranslate"><span class="pre">schema/bless_receipt.capnp</span></code>, typically <code class="docutils literal notranslate"><span class="pre">\*.capnp.bin</span></code>) after the
+(<code class="docutils literal notranslate"><span class="pre">schema/bless_receipt.capnp</span></code>, typically <code class="docutils literal notranslate"><span class="pre">*.capnp.bin</span></code>) after the
 wrapped command exits and gzip trailers are finalized. Records exit
 code, terminating signal, monotonic duration, Unix peak child RSS
 (<code class="docutils literal notranslate"><span class="pre">max_rss_kib</span></code>), hostname, <code class="docutils literal notranslate"><span class="pre">SLURM_*</span></code> allocation metadata, finalized gzip
 paths/sizes/SHA-256 digests, and scrubbed/redacted variable names.</p>
+<p>Choose a new name in an existing directory, separate from all log files.
+On Unix, new receipts and gzip files grant access only to the owner.
+The receipt can include arguments and paths. Keep it in a directory you
+control.</p>
 </section>
 <section id="scrub-env-var">
-<h3><code class="docutils literal notranslate"><span class="pre">--scrub-env</span> <span class="pre">&lt;VAR&gt;</span></code><a class="headerlink" href="#scrub-env-var" title="Link to this heading">¶</a></h3>
+<h3><code class="docutils literal notranslate"><span class="pre">--scrub-env</span> <span class="pre">&lt;VAR&gt;</span></code><a class="headerlink" href="#scrub-env-var" title="Link to this heading">#</a></h3>
 <p>Remove <code class="docutils literal notranslate"><span class="pre">VAR</span></code> from the wrapped child process environment (repeatable;
 <code class="docutils literal notranslate"><span class="pre">MONGODB_URI</span></code> is always scrubbed).</p>
 </section>
 <section id="redact-env-var">
-<h3><code class="docutils literal notranslate"><span class="pre">--redact-env</span> <span class="pre">&lt;VAR&gt;</span></code><a class="headerlink" href="#redact-env-var" title="Link to this heading">¶</a></h3>
+<h3><code class="docutils literal notranslate"><span class="pre">--redact-env</span> <span class="pre">&lt;VAR&gt;</span></code><a class="headerlink" href="#redact-env-var" title="Link to this heading">#</a></h3>
 <p>Keep <code class="docutils literal notranslate"><span class="pre">VAR</span></code> in the wrapped child environment while replacing its value
-with <code class="docutils literal notranslate"><span class="pre">[REDACTED]</span></code> in captured stdout/stderr logs and receipt arguments
-(repeatable).</p>
+with <code class="docutils literal notranslate"><span class="pre">[REDACTED]</span></code> in captured stdout/stderr logs and receipt arguments.
+Repeat the flag for each variable. Empty or unset variables have no effect.
+Bless reads one line at a time. A value containing CR, LF or invalid UTF-8
+stops capture before the command starts. Use <code class="docutils literal notranslate"><span class="pre">--scrub-env</span></code> to remove such a
+variable from the child instead.</p>
 </section>
 <section id="term-grace-secs-secs">
-<h3><code class="docutils literal notranslate"><span class="pre">--term-grace-secs</span> <span class="pre">&lt;SECS&gt;</span></code><a class="headerlink" href="#term-grace-secs-secs" title="Link to this heading">¶</a></h3>
+<h3><code class="docutils literal notranslate"><span class="pre">--term-grace-secs</span> <span class="pre">&lt;SECS&gt;</span></code><a class="headerlink" href="#term-grace-secs-secs" title="Link to this heading">#</a></h3>
 <p>Seconds to wait after forwarding <code class="docutils literal notranslate"><span class="pre">SIGTERM</span></code> to the wrapped child process
 group before escalating to <code class="docutils literal notranslate"><span class="pre">SIGKILL</span></code>. Default: <code class="docutils literal notranslate"><span class="pre">10</span></code>. After child exit,
 <code class="docutils literal notranslate"><span class="pre">bless</span></code> drains remaining pipes, finalizes gzip trailers, writes any
 <code class="docutils literal notranslate"><span class="pre">--receipt</span></code>, and exits with the child status.</p>
 </section>
 <section id="no-timestamp">
-<h3><code class="docutils literal notranslate"><span class="pre">--no-timestamp</span></code><a class="headerlink" href="#no-timestamp" title="Link to this heading">¶</a></h3>
+<h3><code class="docutils literal notranslate"><span class="pre">--no-timestamp</span></code><a class="headerlink" href="#no-timestamp" title="Link to this heading">#</a></h3>
 <p>Omit timestamps from stdout when <code class="docutils literal notranslate"><span class="pre">--format=log</span></code> (the default). JSONL
 stdout always includes <code class="docutils literal notranslate"><span class="pre">ts</span></code>. The gzip file still includes full
 timestamps.</p>
@@ -328,7 +372,7 @@ timestamps.</p>
 clean lines.</p>
 </section>
 <section id="format-format">
-<h3><code class="docutils literal notranslate"><span class="pre">--format</span> <span class="pre">&lt;FORMAT&gt;</span></code><a class="headerlink" href="#format-format" title="Link to this heading">¶</a></h3>
+<h3><code class="docutils literal notranslate"><span class="pre">--format</span> <span class="pre">&lt;FORMAT&gt;</span></code><a class="headerlink" href="#format-format" title="Link to this heading">#</a></h3>
 <p>Output format for stdout. Values:</p>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">log</span></code> (default): <code class="docutils literal notranslate"><span class="pre">[TIMESTAMP</span> <span class="pre">LEVEL]</span> <span class="pre">message</span></code></p></li>
@@ -337,7 +381,7 @@ clean lines.</p>
 <p>The gzip file always uses the <code class="docutils literal notranslate"><span class="pre">log</span></code> format regardless of this setting.</p>
 </section>
 <section id="o-output-path">
-<h3><code class="docutils literal notranslate"><span class="pre">-o,</span> <span class="pre">--output</span> <span class="pre">&lt;PATH&gt;</span></code><a class="headerlink" href="#o-output-path" title="Link to this heading">¶</a></h3>
+<h3><code class="docutils literal notranslate"><span class="pre">-o,</span> <span class="pre">--output</span> <span class="pre">&lt;PATH&gt;</span></code><a class="headerlink" href="#o-output-path" title="Link to this heading">#</a></h3>
 <p>Output file path. Defaults to <code class="docutils literal notranslate"><span class="pre">{label}_{uuid}.log.gz</span></code> in the current directory.</p>
 <p>Special values:</p>
 <ul class="simple">
@@ -347,28 +391,28 @@ clean lines.</p>
 <code class="docutils literal notranslate"><span class="pre">.gz</span></code>. There is no plain-text file backend.</p>
 </section>
 <section id="split">
-<h3><code class="docutils literal notranslate"><span class="pre">--split</span></code><a class="headerlink" href="#split" title="Link to this heading">¶</a></h3>
+<h3><code class="docutils literal notranslate"><span class="pre">--split</span></code><a class="headerlink" href="#split" title="Link to this heading">#</a></h3>
 <p>Write separate gzip files for stdout and stderr:</p>
 <ul class="simple">
-<li><p><code class="docutils literal notranslate"><span class="pre">{label}_{uuid}_stdout.log.gz</span></code> – INFO and TRACE</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">{label}_{uuid}_stderr.log.gz</span></code> – WARN and ERROR</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">{label}_{uuid}_stdout.log.gz</span></code> -- INFO and TRACE</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">{label}_{uuid}_stderr.log.gz</span></code> -- WARN and ERROR</p></li>
 </ul>
 <p><code class="docutils literal notranslate"><span class="pre">--split</span></code> is ignored when <code class="docutils literal notranslate"><span class="pre">-o</span> <span class="pre">-</span></code> (stdout only, no gzip files). A custom
 <code class="docutils literal notranslate"><span class="pre">-o</span></code> path inserts <code class="docutils literal notranslate"><span class="pre">_stdout</span></code> / <code class="docutils literal notranslate"><span class="pre">_stderr</span></code> before the extension
 (<code class="docutils literal notranslate"><span class="pre">build_log.gz</span></code> becomes <code class="docutils literal notranslate"><span class="pre">build_log_stdout.log.gz</span></code>).</p>
 </section>
 <section id="version">
-<h3><code class="docutils literal notranslate"><span class="pre">--version</span></code><a class="headerlink" href="#version" title="Link to this heading">¶</a></h3>
+<h3><code class="docutils literal notranslate"><span class="pre">--version</span></code><a class="headerlink" href="#version" title="Link to this heading">#</a></h3>
 <p>Print version and exit.</p>
 </section>
 </section>
 <section id="query-subcommands">
-<h2>Query subcommands<a class="headerlink" href="#query-subcommands" title="Link to this heading">¶</a></h2>
+<h2>Query subcommands<a class="headerlink" href="#query-subcommands" title="Link to this heading">#</a></h2>
 <p>These inspect existing runs. They do not require <code class="docutils literal notranslate"><span class="pre">--</span></code> or a wrapped
 command. <code class="docutils literal notranslate"><span class="pre">&lt;id&gt;</span></code> is a full <code class="docutils literal notranslate"><span class="pre">run_uuid</span></code> or a unique prefix. If the prefix
 matches more than one uuid, the command exits with an error.</p>
 <section id="ls">
-<h3><code class="docutils literal notranslate"><span class="pre">ls</span></code><a class="headerlink" href="#ls" title="Link to this heading">¶</a></h3>
+<h3><code class="docutils literal notranslate"><span class="pre">ls</span></code><a class="headerlink" href="#ls" title="Link to this heading">#</a></h3>
 <p>List gzip files in the current directory whose names look like
 <code class="docutils literal notranslate"><span class="pre">{label}_{uuid}.log.gz</span></code> or the split pair
 <code class="docutils literal notranslate"><span class="pre">{label}_{uuid}_stdout.log.gz</span></code> / <code class="docutils literal notranslate"><span class="pre">{label}_{uuid}_stderr.log.gz</span></code>.</p>
@@ -379,12 +423,12 @@ in <code class="docutils literal notranslate"><span class="pre">bless.commands</
 <code class="docutils literal notranslate"><span class="pre">start_time</span></code>.</p>
 </section>
 <section id="show-id">
-<h3><code class="docutils literal notranslate"><span class="pre">show</span> <span class="pre">&lt;id&gt;</span></code><a class="headerlink" href="#show-id" title="Link to this heading">¶</a></h3>
+<h3><code class="docutils literal notranslate"><span class="pre">show</span> <span class="pre">&lt;id&gt;</span></code><a class="headerlink" href="#show-id" title="Link to this heading">#</a></h3>
 <p>Print the <code class="docutils literal notranslate"><span class="pre">ls</span></code> fields for matching files, plus the file mtime. Mongo
 <code class="docutils literal notranslate"><span class="pre">show</span></code> prints the Mongo <code class="docutils literal notranslate"><span class="pre">ls</span></code> columns for the matching documents.</p>
 </section>
 <section id="fetch-id">
-<h3><code class="docutils literal notranslate"><span class="pre">fetch</span> <span class="pre">&lt;id&gt;</span></code><a class="headerlink" href="#fetch-id" title="Link to this heading">¶</a></h3>
+<h3><code class="docutils literal notranslate"><span class="pre">fetch</span> <span class="pre">&lt;id&gt;</span></code><a class="headerlink" href="#fetch-id" title="Link to this heading">#</a></h3>
 <p>Copy the matching gzip.</p>
 <ul class="simple">
 <li><p>Default destination: <code class="docutils literal notranslate"><span class="pre">{uuid}.log.gz</span></code></p></li>
@@ -395,22 +439,79 @@ streams</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">-o</span> <span class="pre">-</span></code>: write gzip bytes to stdout; error if the id matches two
 streams</p></li>
 </ul>
+<p>For a rotated run, omit <code class="docutils literal notranslate"><span class="pre">-o</span></code> to copy all parts. The destination filenames
+keep the part numbers. If a part is missing between two others, the
+command fails before copying. Use <code class="docutils literal notranslate"><span class="pre">verify</span></code> with the receipt to check the
+final part and the contents as well.</p>
 <p>With <code class="docutils literal notranslate"><span class="pre">--use-mongodb</span></code>, downloads the stored <code class="docutils literal notranslate"><span class="pre">gzip_blob</span></code> or streams the
 GridFS object named by <code class="docutils literal notranslate"><span class="pre">gzip_blob_id</span></code>. Requires <code class="docutils literal notranslate"><span class="pre">MONGODB_URI</span></code>.</p>
 </section>
 <section id="receipt-path-json">
-<h3><code class="docutils literal notranslate"><span class="pre">receipt</span> <span class="pre">&lt;PATH&gt;</span> <span class="pre">[--json]</span></code><a class="headerlink" href="#receipt-path-json" title="Link to this heading">¶</a></h3>
-<p>Decode a Cap’n Proto <code class="docutils literal notranslate"><span class="pre">RunReceipt</span></code> file (<code class="docutils literal notranslate"><span class="pre">\*.capnp.bin</span></code>) under strict
+<h3><code class="docutils literal notranslate"><span class="pre">receipt</span> <span class="pre">&lt;PATH&gt;</span> <span class="pre">[--json]</span></code><a class="headerlink" href="#receipt-path-json" title="Link to this heading">#</a></h3>
+<p>Decode a Cap’n Proto <code class="docutils literal notranslate"><span class="pre">RunReceipt</span></code> file (<code class="docutils literal notranslate"><span class="pre">*.capnp.bin</span></code>) under strict
 bounds (64 KiB frame ceiling, bounded traversal/nesting, zero trailing
 bytes, zero binary-to-JSON fallback) and print key/value TSV fields.
 Pass <code class="docutils literal notranslate"><span class="pre">--json</span></code> for an opt-in JSON inspection projection.</p>
 </section>
+<section id="verify-path-and-pack-path-o-file">
+<h3><code class="docutils literal notranslate"><span class="pre">verify</span> <span class="pre">PATH</span></code> and <code class="docutils literal notranslate"><span class="pre">pack</span> <span class="pre">PATH</span> <span class="pre">-o</span> <span class="pre">FILE</span></code><a class="headerlink" href="#verify-path-and-pack-path-o-file" title="Link to this heading">#</a></h3>
+<p>Both commands read a binary receipt. A log must be a regular file in
+the receipt directory or in the directory given by <code class="docutils literal notranslate"><span class="pre">--dir</span></code>. Both commands
+take the basename of each recorded path and check the compressed size
+and SHA-256. They reject duplicate basenames, missing parts, symlinks and
+receipts without local logs. Use <code class="docutils literal notranslate"><span class="pre">receipt</span></code> to inspect a run captured
+with <code class="docutils literal notranslate"><span class="pre">-o</span> <span class="pre">-</span></code>.</p>
+<div class="table-wrapper docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Option</p></th>
+<th class="head"><p>Expected value</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--receipt-sha256</span> <span class="pre">HEX</span></code></p></td>
+<td><p>SHA-256 of the original binary frame, in hexadecimal</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--run-uuid</span> <span class="pre">UUID</span></code></p></td>
+<td><p>Full capture UUID</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--job-id</span> <span class="pre">ID</span></code></p></td>
+<td><p>Slurm job ID</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--array-job-id</span> <span class="pre">ID</span></code></p></td>
+<td><p>Parent job of a Slurm array</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--array-task-id</span> <span class="pre">ID</span></code></p></td>
+<td><p>Task within the array</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--step-id</span> <span class="pre">ID</span></code></p></td>
+<td><p>Step within a job</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Supply any combination of these options. A missing or different value
+fails the check. A trusted digest can identify one particular receipt.
+Neither command checks a signature or consults the scheduler.</p>
+<p><code class="docutils literal notranslate"><span class="pre">verify</span></code> writes TSV by default. With <code class="docutils literal notranslate"><span class="pre">--json</span></code> it prints a single object
+with <code class="docutils literal notranslate"><span class="pre">summary_version</span></code> 1, the receipt digest, run UUID, label, job and
+step identifiers, partition, start and end times, duration in milliseconds,
+peak resident memory in KiB, child exit and signal information, and a
+<code class="docutils literal notranslate"><span class="pre">logs</span></code> array. Each array entry contains <code class="docutils literal notranslate"><span class="pre">name</span></code>, <code class="docutils literal notranslate"><span class="pre">stream</span></code>, <code class="docutils literal notranslate"><span class="pre">size_bytes</span></code> and
+<code class="docutils literal notranslate"><span class="pre">sha256</span></code>. Unavailable optional values are null. The command omits arguments,
+hostnames and the list of allocated nodes.</p>
+<p><code class="docutils literal notranslate"><span class="pre">pack</span></code> writes a new gzip-compressed tar archive. It uses only the original
+binary receipt and the verified gzip files. Each member has a single
+filename, mode 0600 and a fixed timestamp. The output must be a new file.
+Extract an archive you trust into an empty directory before running
+<code class="docutils literal notranslate"><span class="pre">verify</span></code> again. Receipts and archives may contain private information.</p>
+</section>
 </section>
 <section id="mongodb-options">
-<h2>MongoDB options<a class="headerlink" href="#mongodb-options" title="Link to this heading">¶</a></h2>
+<h2>MongoDB options<a class="headerlink" href="#mongodb-options" title="Link to this heading">#</a></h2>
 <p>Available when built with <code class="docutils literal notranslate"><span class="pre">--features</span> <span class="pre">mongodb</span></code>.</p>
 <section id="use-mongodb">
-<h3><code class="docutils literal notranslate"><span class="pre">--use-mongodb</span></code><a class="headerlink" href="#use-mongodb" title="Link to this heading">¶</a></h3>
+<h3><code class="docutils literal notranslate"><span class="pre">--use-mongodb</span></code><a class="headerlink" href="#use-mongodb" title="Link to this heading">#</a></h3>
 <p>Store the gzip log blob in MongoDB after the command finishes.</p>
 <p>Requires <code class="docutils literal notranslate"><span class="pre">MONGODB_URI</span></code> environment variable.</p>
 <p>Uploads the gzip file(s) the logger actually opened. Cannot be combined
@@ -426,28 +527,28 @@ and <code class="docutils literal notranslate"><span class="pre">WARN</span></co
 database.</p>
 </section>
 <section id="db-name">
-<h3><code class="docutils literal notranslate"><span class="pre">--db</span> <span class="pre">&lt;NAME&gt;</span></code><a class="headerlink" href="#db-name" title="Link to this heading">¶</a></h3>
+<h3><code class="docutils literal notranslate"><span class="pre">--db</span> <span class="pre">&lt;NAME&gt;</span></code><a class="headerlink" href="#db-name" title="Link to this heading">#</a></h3>
 <p>MongoDB database name. Default: <code class="docutils literal notranslate"><span class="pre">bless</span></code>. Also reads <code class="docutils literal notranslate"><span class="pre">MONGODB_DB</span></code>.</p>
 <p>Has no effect unless <code class="docutils literal notranslate"><span class="pre">--use-mongodb</span></code> is also set.</p>
 </section>
 <section id="collection-name">
-<h3><code class="docutils literal notranslate"><span class="pre">--collection</span> <span class="pre">&lt;NAME&gt;</span></code><a class="headerlink" href="#collection-name" title="Link to this heading">¶</a></h3>
+<h3><code class="docutils literal notranslate"><span class="pre">--collection</span> <span class="pre">&lt;NAME&gt;</span></code><a class="headerlink" href="#collection-name" title="Link to this heading">#</a></h3>
 <p>MongoDB collection name. Default: <code class="docutils literal notranslate"><span class="pre">commands</span></code>. Also reads
 <code class="docutils literal notranslate"><span class="pre">MONGODB_COLLECTION</span></code>.</p>
 <p>Has no effect unless <code class="docutils literal notranslate"><span class="pre">--use-mongodb</span></code> is also set.</p>
 </section>
 <section id="force-gridfs">
-<h3><code class="docutils literal notranslate"><span class="pre">--force-gridfs</span></code><a class="headerlink" href="#force-gridfs" title="Link to this heading">¶</a></h3>
+<h3><code class="docutils literal notranslate"><span class="pre">--force-gridfs</span></code><a class="headerlink" href="#force-gridfs" title="Link to this heading">#</a></h3>
 <p>Upload the gzip blob via GridFS even when it fits in a BSON document.</p>
 <p>Has no effect unless <code class="docutils literal notranslate"><span class="pre">--use-mongodb</span></code> is also set. Blobs larger than 15 MiB
 already use GridFS automatically.</p>
 </section>
 </section>
 <section id="serve-mode-options">
-<h2>Serve mode options<a class="headerlink" href="#serve-mode-options" title="Link to this heading">¶</a></h2>
+<h2>Serve mode options<a class="headerlink" href="#serve-mode-options" title="Link to this heading">#</a></h2>
 <p>Available when built with <code class="docutils literal notranslate"><span class="pre">--features</span> <span class="pre">serve</span></code>.</p>
 <section id="serve-addr">
-<h3><code class="docutils literal notranslate"><span class="pre">--serve</span> <span class="pre">&lt;ADDR&gt;</span></code><a class="headerlink" href="#serve-addr" title="Link to this heading">¶</a></h3>
+<h3><code class="docutils literal notranslate"><span class="pre">--serve</span> <span class="pre">&lt;ADDR&gt;</span></code><a class="headerlink" href="#serve-addr" title="Link to this heading">#</a></h3>
 <p>Start in server mode, listening for capnp RPC connections. No wrapped
 command is required. Conflicts with <code class="docutils literal notranslate"><span class="pre">--remote</span></code> and <code class="docutils literal notranslate"><span class="pre">--use-mongodb</span></code>.</p>
 <p><code class="docutils literal notranslate"><span class="pre">:port</span></code> binds <code class="docutils literal notranslate"><span class="pre">127.0.0.1:port</span></code> (not all interfaces). An explicit host is
@@ -455,7 +556,7 @@ unchanged.</p>
 <p>Example: <code class="docutils literal notranslate"><span class="pre">--serve</span> <span class="pre">:5678</span></code></p>
 </section>
 <section id="remote-addr">
-<h3><code class="docutils literal notranslate"><span class="pre">--remote</span> <span class="pre">&lt;ADDR&gt;</span></code><a class="headerlink" href="#remote-addr" title="Link to this heading">¶</a></h3>
+<h3><code class="docutils literal notranslate"><span class="pre">--remote</span> <span class="pre">&lt;ADDR&gt;</span></code><a class="headerlink" href="#remote-addr" title="Link to this heading">#</a></h3>
 <p>Stream logs to a remote bless server. The wrapped command is still
 required. <code class="docutils literal notranslate"><span class="pre">:port</span></code> connects to <code class="docutils literal notranslate"><span class="pre">127.0.0.1:port</span></code>.</p>
 <p>Without <code class="docutils literal notranslate"><span class="pre">--local</span></code> and without <code class="docutils literal notranslate"><span class="pre">-o</span></code>, no local gzip is written. An
@@ -463,17 +564,23 @@ explicit <code class="docutils literal notranslate"><span class="pre">-o</span><
 <p>Example: <code class="docutils literal notranslate"><span class="pre">--remote</span> <span class="pre">:5678</span></code></p>
 </section>
 <section id="local">
-<h3><code class="docutils literal notranslate"><span class="pre">--local</span></code><a class="headerlink" href="#local" title="Link to this heading">¶</a></h3>
+<h3><code class="docutils literal notranslate"><span class="pre">--local</span></code><a class="headerlink" href="#local" title="Link to this heading">#</a></h3>
 <p>Requires <code class="docutils literal notranslate"><span class="pre">--remote</span></code>. Also write a local gzip file (default
 <code class="docutils literal notranslate"><span class="pre">{label}_{uuid}.log.gz</span></code> unless <code class="docutils literal notranslate"><span class="pre">-o</span></code> is set).</p>
 </section>
 </section>
 <section id="exit-codes">
-<h2>Exit codes<a class="headerlink" href="#exit-codes" title="Link to this heading">¶</a></h2>
+<h2>Exit codes<a class="headerlink" href="#exit-codes" title="Link to this heading">#</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">bless</span></code> passes through the exit code of the wrapped command. If the command
 exits with code 42, <code class="docutils literal notranslate"><span class="pre">bless</span></code> exits with code 42.</p>
-<p>If <code class="docutils literal notranslate"><span class="pre">bless</span></code> itself fails (e.g., cannot create log file), it exits with code 1
-and prints the error to stderr.</p>
+<p>A capture error takes precedence over the child status. The command
+reports the error on stderr and returns 1. Invalid command-line syntax
+returns 2. If a physical output line exceeds 1 MiB before its LF or CRLF
+terminator, the reader omits the entire line, reports the omission and
+keeps draining the pipe. A pipe still held open 250 ms after child exit
+also leaves the capture incomplete. Neither case produces a receipt.</p>
+<p>A successful <code class="docutils literal notranslate"><span class="pre">verify</span></code> or <code class="docutils literal notranslate"><span class="pre">pack</span></code> returns 0 even if the captured command
+failed. Inspect the child’s <code class="docutils literal notranslate"><span class="pre">exit_code</span></code> separately.</p>
 </section>
 </section>
 
@@ -502,26 +609,26 @@ and prints the error to stderr.</p>
 </div>
 <footer class="sy-foot">
   <div class="sy-foot-inner sy-container mx-auto">
-    <div class="manual-services" role="group" aria-label="Reading, citations and statistics">
-      <a href="https://antics.turtletech.us/share/f39fa7a4-4411-45cf-8385-b5cc5e4ed5e8">
-        <img src="../_static/badges/antics-badge.svg" alt="Stats by Antics" width="172" height="36" loading="lazy" referrerpolicy="no-referrer">
-      </a>
-      <a href="https://scimap.rgoswami.me/reports/bless#adoption">
-        <img src="../_static/badges/meerkat-badge.svg" alt="Tracked with Meerkat" width="188" height="36" loading="lazy" referrerpolicy="no-referrer">
-      </a>
-      <a href="https://scimap.rgoswami.me/reports/bless#citation">
-        <img src="../_static/badges/ookcite-badge.svg" alt="Cite with OokCite" width="172" height="36" loading="lazy" referrerpolicy="no-referrer">
-      </a>
-      <a href="https://snapper.turtletech.us/community/">
-        <img src="../_static/badges/snapper-badge.svg" alt="Read with Snapper" width="172" height="36" loading="lazy" referrerpolicy="no-referrer">
-      </a>
-      <button type="button" class="sembr-toggle" aria-pressed="false">
-        One sentence per line <span class="sembr-state">off</span>
-      </button>
-      <a class="service-provider" href="https://turtletech.us/">TurtleTech ehf</a>
-    </div>
+    <div class="meerkat-services" role="group" aria-label="Reading, citations and statistics">
+  <a href="https://antics.turtletech.us/share/f39fa7a4-4411-45cf-8385-b5cc5e4ed5e8">
+    <img src="../_static/badges/antics-badge.svg" alt="Stats by Antics" width="172" height="36" loading="lazy">
+  </a>
+  <a href="https://scimap.rgoswami.me/reports/bless#adoption">
+    <img src="../_static/badges/meerkat-badge.svg" alt="Tracked with Meerkat" width="188" height="36" loading="lazy">
+  </a>
+  <a href="https://scimap.rgoswami.me/reports/bless#citation">
+    <img src="../_static/badges/ookcite-badge.svg" alt="Cite with OokCite" width="172" height="36" loading="lazy">
+  </a>
+  <a href="https://snapper.turtletech.us/community/">
+    <img src="../_static/badges/snapper-badge.svg" alt="Read with Snapper" width="172" height="36" loading="lazy">
+  </a>
+  <button type="button" class="sembr-toggle" aria-pressed="false">
+    One sentence per line <span class="sembr-state">off</span>
+  </button>
+  <a class="service-provider" href="https://turtletech.us/">TurtleTech ehf</a>
+</div>
     <div class="sy-foot-reserved md:flex justify-between items-center">
-      <div class="sy-foot-copyright"><p>2024--present, <a href="https://rgoswami.me">Rohit Goswami</a></p>
+      <div class="sy-foot-copyright"><p>2027, Rohit Goswami</p>
   
   <p>
     Made with
@@ -530,15 +637,20 @@ and prints the error to stderr.</p>
     
     <a href="https://shibuya.lepture.com">Shibuya theme</a>.
   </p>
-</div> <div class="sy-foot-socials">
-<a href="https://github.com/HaoZeke/bless" aria-label="GitHub">
-  <iconify-icon icon="simple-icons:github"></iconify-icon>
-</a></div>
+</div>
+      <div class="sy-foot-socials">
+  <a href="https://github.com/HaoZeke/bless" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div>
     </div>
   </div>
 </footer>
       <script src="../_static/documentation_options.js?v=1dd76d02"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
-      <script src="../_static/shibuya.js?v=cac61aee"></script></body>
+      <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
+      <script src="../_static/copybutton.js?v=fc97db16"></script>
+      <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="../_static/design-tabs.js?v=fcb327ea"></script>
+      <script defer="defer" src="../_static/meerkat-events.js?v=51b12565"></script>
+      <script src="../_static/shibuya.js?v=50760d75"></script></body>
 </html>

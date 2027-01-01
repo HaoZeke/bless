@@ -2,82 +2,114 @@
 <html lang="en" data-accent-color="teal" data-content_root="../">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Contributing - bless 0.5.0 documentation</title><link rel="index" title="Index" href="../genindex.html" /><link rel="search" title="Search" href="../search.html" /><link rel="next" title="Changelog" href="../changelog.html" /><link rel="prev" title="Cap’n Proto Schema" href="../reference/capnp-schema.html" />
-      <link rel="canonical" href="https://bless.rgoswami.me/contributing/" /><script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Contributing - bless</title><link rel="index" title="Index" href="../genindex.html" /><link rel="search" title="Search" href="../search.html" /><link rel="next" title="Changelog" href="../changelog.html" /><link rel="prev" title="Cap’n Proto Schema" href="../reference/capnp-schema.html" />
+      <script>
     function setColorMode(t){let e=document.documentElement;e.setAttribute("data-color-mode",t);let a=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches,s=t;"auto"===t&&(s=a?"dark":"light"),"light"===s?(e.classList.remove("dark"),e.classList.add("light")):(e.classList.remove("light"),e.classList.add("dark"))}
     setColorMode(localStorage._theme||"auto");
   </script><link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=e1a1ceaf" />
-    <link rel="stylesheet" type="text/css" href="../_static/shibuya.css?v=44020203" />
+    <link rel="stylesheet" type="text/css" href="../_static/shibuya.css?v=2ceb65ce" />
+    <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
+    <link rel="stylesheet" type="text/css" href="../_static/meerkat-site.css?v=5295e955" />
+    <link rel="stylesheet" type="text/css" href="../_static/meerkat-services.css?v=572dd5fb" />
+    <link rel="stylesheet" type="text/css" href="../_static/sphinx-design.min.css?v=6a604523" />
+    <link rel="stylesheet" type="text/css" href="../_static/fonts/atkinson-hyperlegible-next@5.3.1/index.css?v=2b35a5a9" />
+    <link rel="stylesheet" type="text/css" href="../_static/fonts/atkinson-hyperlegible-next@5.3.1/wght-italic.css?v=9c735437" />
+    <link rel="stylesheet" type="text/css" href="../_static/fonts/jetbrains-mono@5.3.1/index.css?v=8158df02" />
     <link media="print" rel="stylesheet" type="text/css" href="../_static/print.css?v=20ff2c19" />
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-<style>
-:root {
-  --sy-f-text: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
-  --sy-f-heading: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
-}
-</style>
-    <meta name="description" content="Fast Rust utility for reviewing, managing, and blessing test snapshots and golden reference outputs."/>
-  <meta property="og:type" content="website"/>
-  <meta property="og:site_name" content="bless"/>
-  <meta property="og:url" content="https://bless.rgoswami.me/contributing/"/>
-  <meta property="og:title" content="Contributing"/>
-  <meta property="og:description" content="Fast Rust utility for reviewing, managing, and blessing test snapshots and golden reference outputs."/>
-  <meta property="og:image" content="https://bless.rgoswami.me/_static/og-card.png"/>
-  <meta property="og:image:width" content="1200"/>
-  <meta property="og:image:height" content="630"/>
-  <meta name="twitter:card" content="summary_large_image"/>
-  <meta name="twitter:title" content="Contributing"/>
-  <meta name="twitter:description" content="Fast Rust utility for reviewing, managing, and blessing test snapshots and golden reference outputs."/>
-  <meta name="twitter:image" content="https://bless.rgoswami.me/_static/og-card.png"/>
-  <script type="application/ld+json">
-  {
-    "@context": "https://schema.org",
-    "@type": "SoftwareApplication",
-    "name": "bless",
-    "applicationCategory": "DeveloperApplication",
-    "operatingSystem": "Cross-platform",
-    "url": "https://bless.rgoswami.me/",
-    "codeRepository": "https://github.com/HaoZeke/bless",
-    "description": "Fast Rust utility for reviewing, managing, and blessing test snapshots and golden reference outputs.",
-    "author": {
-      "@type": "Person",
-      "name": "Rohit Goswami",
-      "url": "https://rgoswami.me/"
-    }
+    <style>
+  :root {
+    --sy-f-text: "Atkinson Hyperlegible Next Variable", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+    --sy-f-heading: var(--sy-f-text);
+    --sy-f-mono: "JetBrains Mono Variable", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   }
-  </script>
-  <!-- Antics analytics -->
+</style>
+    
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="description" content="For MongoDB persist development:" />
+<link rel="canonical" href="https://bless.rgoswami.me/contributing/index.html" />
+<meta property="og:url" content="https://bless.rgoswami.me/contributing/index.html" />
+<meta property="og:title" content="Contributing" />
+<meta name="twitter:title" content="Contributing" />
+<meta property="og:description" content="For MongoDB persist development:" />
+<meta name="twitter:description" content="For MongoDB persist development:" />
+<meta property="og:type" content="website" />
+<meta property="og:site_name" content="bless" />
+<meta property="og:image" content="https://bless.rgoswami.me/_static/og-card.png" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta name="twitter:image" content="https://bless.rgoswami.me/_static/og-card.png" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta property="og:image:alt" content="bless" />
+<meta name="twitter:image:alt" content="bless" />
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"SoftwareSourceCode","@id":"https://bless.rgoswami.me/#software","name":"bless","version":"0.5.0","description":"A commandline helper to bless development runs.","url":"https://bless.rgoswami.me/","codeRepository":"https://github.com/HaoZeke/bless","license":"https://spdx.org/licenses/MIT","author":[{"@type":"Person","@id":"https://research.rgoswami.me/#person","name":"Rohit Goswami","url":"https://research.rgoswami.me/","identifier":"https://orcid.org/0000-0002-2393-8056","sameAs":["https://rgoswami.me/","https://research.rgoswami.me/","https://orcid.org/0000-0002-2393-8056","https://github.com/HaoZeke","https://scholar.google.com/citations?user=36gIdJMAAAAJ","https://bsky.app/profile/rgoswami.me"]}],"sameAs":["https://github.com/HaoZeke/bless"]},{"@type":"WebPage","@id":"https://bless.rgoswami.me/contributing/index.html#webpage","name":"Contributing","description":"For MongoDB persist development:","url":"https://bless.rgoswami.me/contributing/index.html","inLanguage":"en","isPartOf":{"@type":"WebSite","@id":"https://bless.rgoswami.me/#website","name":"bless","url":"https://bless.rgoswami.me/"}},{"@type":"BreadcrumbList","@id":"https://bless.rgoswami.me/contributing/index.html#breadcrumb","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://bless.rgoswami.me/"},{"@type":"ListItem","position":2,"name":"Contributing","item":"https://bless.rgoswami.me/contributing/index.html"}]}]}</script>
 <script defer src="https://antics-api.turtletech.us/antics.js" data-token="2142155661ce6322c431837ab96f0c9a" data-errors="true"></script>
-<script>window.antics=window.antics||{event:function(){}};document.addEventListener('click',function(e){var a=e.target.closest('a');if(a&&a.hostname!==location.hostname)antics.event('Outbound Link',{url:a.href})});</script>
+<script>window.antics=window.antics||{event:function(){}};document.addEventListener('click',function(e){var a=e.target.closest('a');if(a&&a.hostname&&a.hostname!==location.hostname)antics.event('Outbound Link',{url:a.href});});</script>
 <script defer src="https://snapper.turtletech.us/sembr.js" data-sembr-engine="wasm"></script>
-<style>
-.manual-services{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:.5rem 1rem;padding:1rem 0;max-width:100%;box-sizing:border-box}
-.manual-services a{display:inline-flex;align-items:center;min-height:44px;max-width:100%}
-.manual-services img{max-width:100%;height:auto}
-html:not([data-sembr]) .manual-services .sembr-toggle{display:none}
-.manual-services button.sembr-toggle{min-height:44px;white-space:normal;color:inherit}
-.manual-services :focus-visible{outline:2px solid currentColor;outline-offset:3px}
-.manual-services .service-provider{font-size:.9em;text-decoration:underline}
-@media(max-width:44rem){
-  article,main,.document,.navigation-next,.navigation-prev,.rgdesc-hero span,.rgdesc-btn{min-width:0;overflow-wrap:anywhere}
-  :is(article,main,.document) :is(code,.literal,.sig,.sig-param,.pre):not(pre *){white-space:normal;overflow-wrap:anywhere}
-  .navigation-next,.navigation-prev,.navigation-title,.navigation-prev span,.navigation-next span{min-width:0;white-space:normal;overflow-wrap:anywhere}
-  :is(article,main,.document) pre{max-width:100%;overflow-x:auto}
-  :is(article,main,.document) table{display:block;max-width:100%;overflow-x:auto}
-}
-</style></head>
+</head>
 <body><div class="sy-head">
   <div class="sy-head-blur"></div>
   <div class="sy-head-inner sy-container mx-auto">
     <a class="sy-head-brand" href="../index.html">
-      <img class="light-logo" src="../_static/bless_logo.png" alt="bless" height="28" loading="lazy" />
-      <img class="dark-logo" src="../_static/bless_logo.png" alt="bless" height="28" loading="lazy" />
+      
+      
       <strong>bless</strong>
     </a>
     <div class="sy-head-nav" id="head-nav">
-      <nav class="sy-head-links"></nav>
+      <nav class="sy-head-links"><ul><li class="link"><a href="../tutorials/quickstart.html">Tutorials</a></li><li class="link"><a href="../howto/verify-a-run.html">How-to</a></li><li class="link"><a href="../reference/cli.html">Reference</a></li>
+      <li class="link"><button class="js-menu" type="button" id="nav-trigger-4" aria-controls="nav-children-4">
+            <span>Ecosystem</span>
+            <i class="i-lucide chevron-down"></i>
+          </button>
+        <ul id="nav-children-4" aria-labelledby="nav-trigger-4"><li><a href="https://research.rgoswami.me/software/">
+                <span>Research Portal</span>
+                <small>Research software catalog</small>
+              </a></li><li><a href="https://scimap.rgoswami.me/">
+                <span>SciMap</span>
+                <small>Research software and its dependencies</small>
+              </a></li><li><a href="https://eondocs.org/">
+                <span>eOn</span>
+                <small>Saddle searches on potential energy surfaces</small>
+              </a></li><li><a href="https://gpridge.rgoswami.me/">
+                <span>GPRidge</span>
+                <small>Gaussian-process minimum-energy paths and saddles</small>
+              </a></li><li><a href="https://rgpot.rgoswami.me/">
+                <span>rgpot</span>
+                <small>Universal RPC potential interface</small>
+              </a></li><li><a href="https://rgconf.rgoswami.me/">
+                <span>rgconf</span>
+                <small>Cap'n Proto configuration schema, 8-layer resolver, and RFC 9162 provenance</small>
+              </a></li><li><a href="https://rgdesc.rgoswami.me/">
+                <span>rgdesc</span>
+                <small>Differentiable atomistic structural descriptors and pullback geometry</small>
+              </a></li><li><a href="https://rgmin.rgoswami.me/">
+                <span>rgmin</span>
+                <small>Local first-order minimization over eindir objectives</small>
+              </a></li><li><a href="https://rgsaddle.rgoswami.me/">
+                <span>rgsaddle</span>
+                <small>Saddle-point band, minimum-mode, and IRC sessions over rgmin</small>
+              </a></li><li><a href="https://cpmdc.rgoswami.me/">
+                <span>cpmdc</span>
+                <small>Stable C ABI and Cap'n Proto interface for embedding OpenCPMD</small>
+              </a></li><li><a href="https://rgsafemath.rgoswami.me/">
+                <span>rgsafemath</span>
+                <small>Safe numeric helpers for scientific code</small>
+              </a></li><li><a href="https://docs.dseams.info/">
+                <span>d-SEAMS</span>
+                <small>Molecular structure analysis</small>
+              </a></li><li><a href="https://rgpycrumbs.rgoswami.me/">
+                <span>rgpycrumbs</span>
+                <small>Small Python helpers for scientific workflows</small>
+              </a></li><li><a href="https://chemparseplot.rgoswami.me/">
+                <span>chemparseplot</span>
+                <small>Parse and plot computational chemistry output</small>
+              </a></li><li><a href="https://anneal.rgoswami.me/">
+                <span>anneal</span>
+                <small>Simulated annealing utilities</small>
+              </a></li><li><a href="https://rsx.rgoswami.me/">
+                <span>rsx-rs</span>
+                <small>Streaming RAD-seq sex determination toolkit</small>
+              </a></li></ul>
+      </li></ul></nav>
       <div class="sy-head-extra flex items-center print:hidden"><form class="searchbox flex items-center" action="../search.html" method="get">
   <input type="text" name="q" placeholder="Search" />
   <kbd>/</kbd>
@@ -105,12 +137,13 @@ data-aria-dark="Switch to auto color mode">
   <aside id="lside" class="sy-lside md:w-72 md:shrink-0 print:hidden">
     <div class="sy-lside-inner md:sticky">
       <div class="sy-scrollbar p-6">
-        <div class="globaltoc" data-expand-depth="2"><p class="caption" role="heading" aria-level="3"><span class="caption-text">Tutorials</span></p>
+        <div class="globaltoc" data-expand-depth="1"><p class="caption" role="heading" aria-level="3"><span class="caption-text">Tutorials</span></p>
 <ul>
 <li class="toctree-l1 _expand"><a class="reference internal" href="../tutorials/quickstart.html">Quickstart</a></li>
 </ul>
 <p class="caption" role="heading" aria-level="3"><span class="caption-text">How-to guides</span></p>
 <ul>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../howto/verify-a-run.html">Check a run after moving its logs</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="../howto/mongodb-setup.html">Store logs in MongoDB</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="../howto/serve-mode.html">Stream logs to a central server</a></li>
 </ul>
@@ -164,7 +197,7 @@ data-aria-dark="Switch to auto color mode">
   </span>
 </a><div class="edit-this-page">
   <a href="https://github.com/HaoZeke/bless/blob/main/docs/orgmode/contributing/index.org">Edit this page</a>
-</div><div id="ethical-ad-placement" data-ea-publisher="readthedocs"></div></div>
+</div></div>
   </aside>
   <div class="rside-overlay js-menu" role="button" aria-label="Close Table of Contents" aria-controls="rside" aria-expanded="false"></div>
   <main class="sy-main w-full max-sm:max-w-full print:pt-6">
@@ -192,53 +225,11 @@ data-aria-dark="Switch to auto color mode">
   </div>
 </div><div class="flex flex-col break-words justify-between">
       <div class="relative min-w-0 max-w-6xl px-6 pb-6 pt-8 xl:px-12">
-  <div class="copy-page-wrapper relative pb-4 lg:absolute lg:top-8 lg:right-6 xl:right-12">
-  <div id="copy-page-trigger">
-    <button
-      type="button"
-      class="js-copy px-3 py-1 inline-flex items-center gap-1"
-      data-url="https://bless.rgoswami.me/_sources/contributing/index.rst.txt"
-    >
-      <i class="i-lucide" data-icon="copy"></i>
-      <span>Copy page</span>
-    </button>
-    <button class="js-menu px-2 py-1" type="button" aria-label="More actions"
-      aria-haspopup="menu" aria-expanded="false" aria-controls="copy-page-content">
-      <i class="i-lucide chevron-down"></i>
-    </button>
-  </div>
-  <div id="copy-page-content" role="menu" aria-orientation="vertical" aria-hidden="true">
-    <div role="presentation">
-      <div class="flex flex-col" role="group">
-        <button class="js-copy" type="button" role="menuitem"
-          data-url="https://bless.rgoswami.me/_sources/contributing/index.rst.txt">
-          <span class="iconify-icon">
-            <i class="i-lucide" data-icon="copy"></i>
-          </span>
-          <span>Copy page</span>
-        </button>
-        <a role="menuitem" href="https://bless.rgoswami.me/_sources/contributing/index.rst.txt" target="_blank" rel="nofollow"><iconify-icon icon="bi:code-slash"></iconify-icon>
-            <span>View Source</span></a><a role="menuitem" href="https://chatgpt.com/?hints=search&q=Read%20https%3A//bless.rgoswami.me/_sources/contributing/index.rst.txt%20so%20I%20can%20ask%20questions%20about%20it." target="_blank" rel="nofollow">
-          <iconify-icon icon="bi:openai"></iconify-icon>
-          <span>Open in ChatGPT</span>
-        </a><a role="menuitem" href="https://claude.ai/new?q=Read%20https%3A//bless.rgoswami.me/_sources/contributing/index.rst.txt%20so%20I%20can%20ask%20questions%20about%20it." target="_blank" rel="nofollow">
-          <iconify-icon icon="bi:claude"></iconify-icon>
-          <span>Open in Claude</span>
-        </a></div>
-    </div>
-  </div>
-</div><article class="yue dark-code" role="main">
+  <article class="yue dark-code" role="main">
           <section id="contributing">
-<h1>Contributing<a class="headerlink" href="#contributing" title="Link to this heading">¶</a></h1>
-<blockquote>
-<div><dl class="field-list simple">
-<dt class="field-odd">Author<span class="colon">:</span></dt>
-<dd class="field-odd"><p>Rohit Goswami</p>
-</dd>
-</dl>
-</div></blockquote>
+<h1>Contributing<a class="headerlink" href="#contributing" title="Link to this heading">#</a></h1>
 <section id="development-setup">
-<h2>Development setup<a class="headerlink" href="#development-setup" title="Link to this heading">¶</a></h2>
+<h2>Development setup<a class="headerlink" href="#development-setup" title="Link to this heading">#</a></h2>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">git<span class="w"> </span>clone<span class="w"> </span>https://github.com/HaoZeke/bless
 </span><span data-line="2"><span class="nb">cd</span><span class="w"> </span>bless
 </span><span data-line="3">cargo<span class="w"> </span>build
@@ -257,7 +248,7 @@ data-aria-dark="Switch to auto color mode">
 <p>This requires <code class="docutils literal notranslate"><span class="pre">capnpc</span></code> (Cap’n Proto compiler) to be installed.</p>
 </section>
 <section id="running-checks">
-<h2>Running checks<a class="headerlink" href="#running-checks" title="Link to this heading">¶</a></h2>
+<h2>Running checks<a class="headerlink" href="#running-checks" title="Link to this heading">#</a></h2>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">cargo<span class="w"> </span>fmt<span class="w"> </span>--check
 </span><span data-line="2">cargo<span class="w"> </span>clippy<span class="w"> </span>--<span class="w"> </span>-D<span class="w"> </span>warnings
 </span><span data-line="3">cargo<span class="w"> </span><span class="nb">test</span>
@@ -267,7 +258,7 @@ data-aria-dark="Switch to auto color mode">
 </div>
 </section>
 <section id="project-structure">
-<h2>Project structure<a class="headerlink" href="#project-structure" title="Link to this heading">¶</a></h2>
+<h2>Project structure<a class="headerlink" href="#project-structure" title="Link to this heading">#</a></h2>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="n">src</span><span class="o">/</span>
 </span><span data-line="2">  <span class="n">main</span><span class="o">.</span><span class="n">rs</span>           <span class="o">--</span> <span class="n">Thin</span> <span class="n">binary</span><span class="p">:</span> <span class="n">parse</span> <span class="n">Cli</span><span class="p">,</span> <span class="nb">print</span> <span class="n">errors</span><span class="p">,</span> <span class="n">bless</span><span class="p">::</span><span class="n">run</span>
 </span><span data-line="3">  <span class="n">lib</span><span class="o">.</span><span class="n">rs</span>            <span class="o">--</span> <span class="n">run</span><span class="p">()</span> <span class="n">entry</span><span class="p">,</span> <span class="n">crate</span><span class="o">-</span><span class="n">private</span> <span class="n">modules</span>
@@ -276,17 +267,17 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="6">  <span class="n">error</span><span class="o">.</span><span class="n">rs</span>          <span class="o">--</span> <span class="n">BlessError</span> <span class="n">enum</span> <span class="p">(</span><span class="n">thiserror</span><span class="p">)</span>
 </span><span data-line="7">  <span class="n">runner</span><span class="o">.</span><span class="n">rs</span>         <span class="o">--</span> <span class="n">Async</span> <span class="n">command</span> <span class="n">execution</span> <span class="p">(</span><span class="n">tokio</span><span class="p">::</span><span class="n">process</span><span class="p">)</span>
 </span><span data-line="8">  <span class="n">logger</span><span class="o">.</span><span class="n">rs</span>         <span class="o">--</span> <span class="n">Fern</span> <span class="n">logger</span> <span class="n">setup</span> <span class="k">with</span> <span class="nb">format</span> <span class="n">options</span>
-</span><span data-line="9">  <span class="n">db</span><span class="o">.</span><span class="n">rs</span>             <span class="o">--</span> <span class="p">(</span><span class="n">feature</span> <span class="o">=</span> <span class="s2">&quot;mongodb&quot;</span><span class="p">)</span> <span class="n">MongoDB</span> <span class="n">client</span> <span class="n">setup</span>
+</span><span data-line="9">  <span class="n">db</span><span class="o">.</span><span class="n">rs</span>             <span class="o">--</span> <span class="p">(</span><span class="n">feature</span> <span class="o">=</span> <span class="s2">"mongodb"</span><span class="p">)</span> <span class="n">MongoDB</span> <span class="n">client</span> <span class="n">setup</span>
 </span><span data-line="10">  <span class="n">storage_backends</span><span class="o">/</span>
 </span><span data-line="11">    <span class="n">gzip</span><span class="o">.</span><span class="n">rs</span>         <span class="o">--</span> <span class="n">GzipLogWrapper</span> <span class="p">(</span><span class="n">log</span><span class="p">::</span><span class="n">Log</span> <span class="n">impl</span><span class="p">)</span>
-</span><span data-line="12">    <span class="n">mongodb</span><span class="o">.</span><span class="n">rs</span>      <span class="o">--</span> <span class="p">(</span><span class="n">feature</span> <span class="o">=</span> <span class="s2">&quot;mongodb&quot;</span><span class="p">)</span> <span class="n">MongoDB</span> <span class="n">blob</span> <span class="n">storage</span>
-</span><span data-line="13">  <span class="n">rpc</span><span class="o">/</span>              <span class="o">--</span> <span class="p">(</span><span class="n">feature</span> <span class="o">=</span> <span class="s2">&quot;serve&quot;</span><span class="p">)</span>
+</span><span data-line="12">    <span class="n">mongodb</span><span class="o">.</span><span class="n">rs</span>      <span class="o">--</span> <span class="p">(</span><span class="n">feature</span> <span class="o">=</span> <span class="s2">"mongodb"</span><span class="p">)</span> <span class="n">MongoDB</span> <span class="n">blob</span> <span class="n">storage</span>
+</span><span data-line="13">  <span class="n">rpc</span><span class="o">/</span>              <span class="o">--</span> <span class="p">(</span><span class="n">feature</span> <span class="o">=</span> <span class="s2">"serve"</span><span class="p">)</span>
 </span><span data-line="14">    <span class="n">mod</span><span class="o">.</span><span class="n">rs</span>
 </span><span data-line="15">    <span class="n">server</span><span class="o">.</span><span class="n">rs</span>       <span class="o">--</span> <span class="n">BlessServer</span> <span class="o">+</span> <span class="n">LogSink</span> <span class="n">impls</span>
 </span><span data-line="16">    <span class="n">client</span><span class="o">.</span><span class="n">rs</span>       <span class="o">--</span> <span class="n">RemoteLogger</span>
 </span><span data-line="17">  <span class="n">serve</span><span class="o">.</span><span class="n">rs</span>          <span class="o">--</span> <span class="n">TCP</span> <span class="n">accept</span> <span class="n">loop</span> <span class="k">for</span> <span class="n">serve</span> <span class="n">mode</span>
 </span><span data-line="18"><span class="n">schema</span><span class="o">/</span>
-</span><span data-line="19">  <span class="n">bless_log</span><span class="o">.</span><span class="n">capnp</span>   <span class="o">--</span> <span class="n">Cap</span><span class="s1">&#39;n Proto schema</span>
+</span><span data-line="19">  <span class="n">bless_log</span><span class="o">.</span><span class="n">capnp</span>   <span class="o">--</span> <span class="n">Cap</span><span class="s1">'n Proto schema</span>
 </span><span data-line="20"><span class="n">build</span><span class="o">.</span><span class="n">rs</span>            <span class="o">--</span> <span class="n">capnpc</span> <span class="n">compilation</span> <span class="p">(</span><span class="n">feature</span><span class="o">-</span><span class="n">gated</span><span class="p">)</span>
 </span><span data-line="21"><span class="n">tests</span><span class="o">/</span>
 </span><span data-line="22">  <span class="n">runner</span><span class="o">.</span><span class="n">rs</span>         <span class="o">--</span> <span class="n">Integration</span> <span class="n">tests</span>
@@ -294,7 +285,7 @@ data-aria-dark="Switch to auto color mode">
 </div>
 </section>
 <section id="commit-conventions">
-<h2>Commit conventions<a class="headerlink" href="#commit-conventions" title="Link to this heading">¶</a></h2>
+<h2>Commit conventions<a class="headerlink" href="#commit-conventions" title="Link to this heading">#</a></h2>
 <p>Commits follow the conventional commits format:</p>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">feat:</span></code> new features</p></li>
@@ -306,15 +297,10 @@ data-aria-dark="Switch to auto color mode">
 </ul>
 </section>
 <section id="building-documentation">
-<h2>Building documentation<a class="headerlink" href="#building-documentation" title="Link to this heading">¶</a></h2>
-<p>Documentation uses Sphinx with orgmode sources exported to RST:</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">pixi<span class="w"> </span>run<span class="w"> </span>docbld
-</span></pre></div>
-</div>
-<p>Or manually:</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="nb">cd</span><span class="w"> </span>docs
-</span><span data-line="2">emacs<span class="w"> </span>--batch<span class="w"> </span>-l<span class="w"> </span>export.el
-</span><span data-line="3">sphinx-build<span class="w"> </span>-b<span class="w"> </span>html<span class="w"> </span><span class="nb">source</span><span class="w"> </span>build/html
+<h2>Building documentation<a class="headerlink" href="#building-documentation" title="Link to this heading">#</a></h2>
+<p>The manual is written in Org files under <code class="docutils literal notranslate"><span class="pre">docs/orgmode</span></code>.
+This command builds it into <code class="docutils literal notranslate"><span class="pre">docs/build</span></code>:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">pixi<span class="w"> </span>run<span class="w"> </span>-e<span class="w"> </span>docs<span class="w"> </span>docbld
 </span></pre></div>
 </div>
 </section>
@@ -345,26 +331,26 @@ data-aria-dark="Switch to auto color mode">
 </div>
 <footer class="sy-foot">
   <div class="sy-foot-inner sy-container mx-auto">
-    <div class="manual-services" role="group" aria-label="Reading, citations and statistics">
-      <a href="https://antics.turtletech.us/share/f39fa7a4-4411-45cf-8385-b5cc5e4ed5e8">
-        <img src="../_static/badges/antics-badge.svg" alt="Stats by Antics" width="172" height="36" loading="lazy" referrerpolicy="no-referrer">
-      </a>
-      <a href="https://scimap.rgoswami.me/reports/bless#adoption">
-        <img src="../_static/badges/meerkat-badge.svg" alt="Tracked with Meerkat" width="188" height="36" loading="lazy" referrerpolicy="no-referrer">
-      </a>
-      <a href="https://scimap.rgoswami.me/reports/bless#citation">
-        <img src="../_static/badges/ookcite-badge.svg" alt="Cite with OokCite" width="172" height="36" loading="lazy" referrerpolicy="no-referrer">
-      </a>
-      <a href="https://snapper.turtletech.us/community/">
-        <img src="../_static/badges/snapper-badge.svg" alt="Read with Snapper" width="172" height="36" loading="lazy" referrerpolicy="no-referrer">
-      </a>
-      <button type="button" class="sembr-toggle" aria-pressed="false">
-        One sentence per line <span class="sembr-state">off</span>
-      </button>
-      <a class="service-provider" href="https://turtletech.us/">TurtleTech ehf</a>
-    </div>
+    <div class="meerkat-services" role="group" aria-label="Reading, citations and statistics">
+  <a href="https://antics.turtletech.us/share/f39fa7a4-4411-45cf-8385-b5cc5e4ed5e8">
+    <img src="../_static/badges/antics-badge.svg" alt="Stats by Antics" width="172" height="36" loading="lazy">
+  </a>
+  <a href="https://scimap.rgoswami.me/reports/bless#adoption">
+    <img src="../_static/badges/meerkat-badge.svg" alt="Tracked with Meerkat" width="188" height="36" loading="lazy">
+  </a>
+  <a href="https://scimap.rgoswami.me/reports/bless#citation">
+    <img src="../_static/badges/ookcite-badge.svg" alt="Cite with OokCite" width="172" height="36" loading="lazy">
+  </a>
+  <a href="https://snapper.turtletech.us/community/">
+    <img src="../_static/badges/snapper-badge.svg" alt="Read with Snapper" width="172" height="36" loading="lazy">
+  </a>
+  <button type="button" class="sembr-toggle" aria-pressed="false">
+    One sentence per line <span class="sembr-state">off</span>
+  </button>
+  <a class="service-provider" href="https://turtletech.us/">TurtleTech ehf</a>
+</div>
     <div class="sy-foot-reserved md:flex justify-between items-center">
-      <div class="sy-foot-copyright"><p>2024--present, <a href="https://rgoswami.me">Rohit Goswami</a></p>
+      <div class="sy-foot-copyright"><p>2027, Rohit Goswami</p>
   
   <p>
     Made with
@@ -373,15 +359,20 @@ data-aria-dark="Switch to auto color mode">
     
     <a href="https://shibuya.lepture.com">Shibuya theme</a>.
   </p>
-</div> <div class="sy-foot-socials">
-<a href="https://github.com/HaoZeke/bless" aria-label="GitHub">
-  <iconify-icon icon="simple-icons:github"></iconify-icon>
-</a></div>
+</div>
+      <div class="sy-foot-socials">
+  <a href="https://github.com/HaoZeke/bless" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div>
     </div>
   </div>
 </footer>
       <script src="../_static/documentation_options.js?v=1dd76d02"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
-      <script src="../_static/shibuya.js?v=cac61aee"></script></body>
+      <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
+      <script src="../_static/copybutton.js?v=fc97db16"></script>
+      <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="../_static/design-tabs.js?v=fcb327ea"></script>
+      <script defer="defer" src="../_static/meerkat-events.js?v=51b12565"></script>
+      <script src="../_static/shibuya.js?v=50760d75"></script></body>
 </html>

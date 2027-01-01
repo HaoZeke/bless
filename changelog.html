@@ -2,82 +2,114 @@
 <html lang="en" data-accent-color="teal" data-content_root="./">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Changelog - bless 0.5.0 documentation</title><link rel="index" title="Index" href="genindex.html" /><link rel="search" title="Search" href="search.html" /><link rel="prev" title="Contributing" href="contributing/index.html" />
-      <link rel="canonical" href="https://bless.rgoswami.me/changelog.html" /><script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Changelog - bless</title><link rel="index" title="Index" href="genindex.html" /><link rel="search" title="Search" href="search.html" /><link rel="prev" title="Contributing" href="contributing/index.html" />
+      <script>
     function setColorMode(t){let e=document.documentElement;e.setAttribute("data-color-mode",t);let a=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches,s=t;"auto"===t&&(s=a?"dark":"light"),"light"===s?(e.classList.remove("dark"),e.classList.add("light")):(e.classList.remove("light"),e.classList.add("dark"))}
     setColorMode(localStorage._theme||"auto");
   </script><link rel="stylesheet" type="text/css" href="_static/pygments.css?v=e1a1ceaf" />
-    <link rel="stylesheet" type="text/css" href="_static/shibuya.css?v=44020203" />
+    <link rel="stylesheet" type="text/css" href="_static/shibuya.css?v=2ceb65ce" />
+    <link rel="stylesheet" type="text/css" href="_static/copybutton.css?v=76b2166b" />
+    <link rel="stylesheet" type="text/css" href="_static/meerkat-site.css?v=5295e955" />
+    <link rel="stylesheet" type="text/css" href="_static/meerkat-services.css?v=572dd5fb" />
+    <link rel="stylesheet" type="text/css" href="_static/sphinx-design.min.css?v=6a604523" />
+    <link rel="stylesheet" type="text/css" href="_static/fonts/atkinson-hyperlegible-next@5.3.1/index.css?v=2b35a5a9" />
+    <link rel="stylesheet" type="text/css" href="_static/fonts/atkinson-hyperlegible-next@5.3.1/wght-italic.css?v=9c735437" />
+    <link rel="stylesheet" type="text/css" href="_static/fonts/jetbrains-mono@5.3.1/index.css?v=8158df02" />
     <link media="print" rel="stylesheet" type="text/css" href="_static/print.css?v=20ff2c19" />
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-<style>
-:root {
-  --sy-f-text: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
-  --sy-f-heading: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
-}
-</style>
-    <meta name="description" content="Fast Rust utility for reviewing, managing, and blessing test snapshots and golden reference outputs."/>
-  <meta property="og:type" content="website"/>
-  <meta property="og:site_name" content="bless"/>
-  <meta property="og:url" content="https://bless.rgoswami.me/changelog.html"/>
-  <meta property="og:title" content="Changelog"/>
-  <meta property="og:description" content="Fast Rust utility for reviewing, managing, and blessing test snapshots and golden reference outputs."/>
-  <meta property="og:image" content="https://bless.rgoswami.me/_static/og-card.png"/>
-  <meta property="og:image:width" content="1200"/>
-  <meta property="og:image:height" content="630"/>
-  <meta name="twitter:card" content="summary_large_image"/>
-  <meta name="twitter:title" content="Changelog"/>
-  <meta name="twitter:description" content="Fast Rust utility for reviewing, managing, and blessing test snapshots and golden reference outputs."/>
-  <meta name="twitter:image" content="https://bless.rgoswami.me/_static/og-card.png"/>
-  <script type="application/ld+json">
-  {
-    "@context": "https://schema.org",
-    "@type": "SoftwareApplication",
-    "name": "bless",
-    "applicationCategory": "DeveloperApplication",
-    "operatingSystem": "Cross-platform",
-    "url": "https://bless.rgoswami.me/",
-    "codeRepository": "https://github.com/HaoZeke/bless",
-    "description": "Fast Rust utility for reviewing, managing, and blessing test snapshots and golden reference outputs.",
-    "author": {
-      "@type": "Person",
-      "name": "Rohit Goswami",
-      "url": "https://rgoswami.me/"
-    }
+    <style>
+  :root {
+    --sy-f-text: "Atkinson Hyperlegible Next Variable", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+    --sy-f-heading: var(--sy-f-text);
+    --sy-f-mono: "JetBrains Mono Variable", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   }
-  </script>
-  <!-- Antics analytics -->
+</style>
+    
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="description" content="All notable changes to this project will be documented in this file. See conventional commits for commit guidelines." />
+<link rel="canonical" href="https://bless.rgoswami.me/changelog.html" />
+<meta property="og:url" content="https://bless.rgoswami.me/changelog.html" />
+<meta property="og:title" content="Changelog" />
+<meta name="twitter:title" content="Changelog" />
+<meta property="og:description" content="All notable changes to this project will be documented in this file. See conventional commits for commit guidelines." />
+<meta name="twitter:description" content="All notable changes to this project will be documented in this file. See conventional commits for commit guidelines." />
+<meta property="og:type" content="website" />
+<meta property="og:site_name" content="bless" />
+<meta property="og:image" content="https://bless.rgoswami.me/_static/og-card.png" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta name="twitter:image" content="https://bless.rgoswami.me/_static/og-card.png" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta property="og:image:alt" content="bless" />
+<meta name="twitter:image:alt" content="bless" />
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"SoftwareSourceCode","@id":"https://bless.rgoswami.me/#software","name":"bless","version":"0.5.0","description":"A commandline helper to bless development runs.","url":"https://bless.rgoswami.me/","codeRepository":"https://github.com/HaoZeke/bless","license":"https://spdx.org/licenses/MIT","author":[{"@type":"Person","@id":"https://research.rgoswami.me/#person","name":"Rohit Goswami","url":"https://research.rgoswami.me/","identifier":"https://orcid.org/0000-0002-2393-8056","sameAs":["https://rgoswami.me/","https://research.rgoswami.me/","https://orcid.org/0000-0002-2393-8056","https://github.com/HaoZeke","https://scholar.google.com/citations?user=36gIdJMAAAAJ","https://bsky.app/profile/rgoswami.me"]}],"sameAs":["https://github.com/HaoZeke/bless"]},{"@type":"WebPage","@id":"https://bless.rgoswami.me/changelog.html#webpage","name":"Changelog","description":"All notable changes to this project will be documented in this file. See conventional commits for commit guidelines.","url":"https://bless.rgoswami.me/changelog.html","inLanguage":"en","isPartOf":{"@type":"WebSite","@id":"https://bless.rgoswami.me/#website","name":"bless","url":"https://bless.rgoswami.me/"}},{"@type":"BreadcrumbList","@id":"https://bless.rgoswami.me/changelog.html#breadcrumb","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://bless.rgoswami.me/"},{"@type":"ListItem","position":2,"name":"Changelog","item":"https://bless.rgoswami.me/changelog.html"}]}]}</script>
 <script defer src="https://antics-api.turtletech.us/antics.js" data-token="2142155661ce6322c431837ab96f0c9a" data-errors="true"></script>
-<script>window.antics=window.antics||{event:function(){}};document.addEventListener('click',function(e){var a=e.target.closest('a');if(a&&a.hostname!==location.hostname)antics.event('Outbound Link',{url:a.href})});</script>
+<script>window.antics=window.antics||{event:function(){}};document.addEventListener('click',function(e){var a=e.target.closest('a');if(a&&a.hostname&&a.hostname!==location.hostname)antics.event('Outbound Link',{url:a.href});});</script>
 <script defer src="https://snapper.turtletech.us/sembr.js" data-sembr-engine="wasm"></script>
-<style>
-.manual-services{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:.5rem 1rem;padding:1rem 0;max-width:100%;box-sizing:border-box}
-.manual-services a{display:inline-flex;align-items:center;min-height:44px;max-width:100%}
-.manual-services img{max-width:100%;height:auto}
-html:not([data-sembr]) .manual-services .sembr-toggle{display:none}
-.manual-services button.sembr-toggle{min-height:44px;white-space:normal;color:inherit}
-.manual-services :focus-visible{outline:2px solid currentColor;outline-offset:3px}
-.manual-services .service-provider{font-size:.9em;text-decoration:underline}
-@media(max-width:44rem){
-  article,main,.document,.navigation-next,.navigation-prev,.rgdesc-hero span,.rgdesc-btn{min-width:0;overflow-wrap:anywhere}
-  :is(article,main,.document) :is(code,.literal,.sig,.sig-param,.pre):not(pre *){white-space:normal;overflow-wrap:anywhere}
-  .navigation-next,.navigation-prev,.navigation-title,.navigation-prev span,.navigation-next span{min-width:0;white-space:normal;overflow-wrap:anywhere}
-  :is(article,main,.document) pre{max-width:100%;overflow-x:auto}
-  :is(article,main,.document) table{display:block;max-width:100%;overflow-x:auto}
-}
-</style></head>
+</head>
 <body><div class="sy-head">
   <div class="sy-head-blur"></div>
   <div class="sy-head-inner sy-container mx-auto">
     <a class="sy-head-brand" href="index.html">
-      <img class="light-logo" src="_static/bless_logo.png" alt="bless" height="28" loading="lazy" />
-      <img class="dark-logo" src="_static/bless_logo.png" alt="bless" height="28" loading="lazy" />
+      
+      
       <strong>bless</strong>
     </a>
     <div class="sy-head-nav" id="head-nav">
-      <nav class="sy-head-links"></nav>
+      <nav class="sy-head-links"><ul><li class="link"><a href="tutorials/quickstart.html">Tutorials</a></li><li class="link"><a href="howto/verify-a-run.html">How-to</a></li><li class="link"><a href="reference/cli.html">Reference</a></li>
+      <li class="link"><button class="js-menu" type="button" id="nav-trigger-4" aria-controls="nav-children-4">
+            <span>Ecosystem</span>
+            <i class="i-lucide chevron-down"></i>
+          </button>
+        <ul id="nav-children-4" aria-labelledby="nav-trigger-4"><li><a href="https://research.rgoswami.me/software/">
+                <span>Research Portal</span>
+                <small>Research software catalog</small>
+              </a></li><li><a href="https://scimap.rgoswami.me/">
+                <span>SciMap</span>
+                <small>Research software and its dependencies</small>
+              </a></li><li><a href="https://eondocs.org/">
+                <span>eOn</span>
+                <small>Saddle searches on potential energy surfaces</small>
+              </a></li><li><a href="https://gpridge.rgoswami.me/">
+                <span>GPRidge</span>
+                <small>Gaussian-process minimum-energy paths and saddles</small>
+              </a></li><li><a href="https://rgpot.rgoswami.me/">
+                <span>rgpot</span>
+                <small>Universal RPC potential interface</small>
+              </a></li><li><a href="https://rgconf.rgoswami.me/">
+                <span>rgconf</span>
+                <small>Cap'n Proto configuration schema, 8-layer resolver, and RFC 9162 provenance</small>
+              </a></li><li><a href="https://rgdesc.rgoswami.me/">
+                <span>rgdesc</span>
+                <small>Differentiable atomistic structural descriptors and pullback geometry</small>
+              </a></li><li><a href="https://rgmin.rgoswami.me/">
+                <span>rgmin</span>
+                <small>Local first-order minimization over eindir objectives</small>
+              </a></li><li><a href="https://rgsaddle.rgoswami.me/">
+                <span>rgsaddle</span>
+                <small>Saddle-point band, minimum-mode, and IRC sessions over rgmin</small>
+              </a></li><li><a href="https://cpmdc.rgoswami.me/">
+                <span>cpmdc</span>
+                <small>Stable C ABI and Cap'n Proto interface for embedding OpenCPMD</small>
+              </a></li><li><a href="https://rgsafemath.rgoswami.me/">
+                <span>rgsafemath</span>
+                <small>Safe numeric helpers for scientific code</small>
+              </a></li><li><a href="https://docs.dseams.info/">
+                <span>d-SEAMS</span>
+                <small>Molecular structure analysis</small>
+              </a></li><li><a href="https://rgpycrumbs.rgoswami.me/">
+                <span>rgpycrumbs</span>
+                <small>Small Python helpers for scientific workflows</small>
+              </a></li><li><a href="https://chemparseplot.rgoswami.me/">
+                <span>chemparseplot</span>
+                <small>Parse and plot computational chemistry output</small>
+              </a></li><li><a href="https://anneal.rgoswami.me/">
+                <span>anneal</span>
+                <small>Simulated annealing utilities</small>
+              </a></li><li><a href="https://rsx.rgoswami.me/">
+                <span>rsx-rs</span>
+                <small>Streaming RAD-seq sex determination toolkit</small>
+              </a></li></ul>
+      </li></ul></nav>
       <div class="sy-head-extra flex items-center print:hidden"><form class="searchbox flex items-center" action="search.html" method="get">
   <input type="text" name="q" placeholder="Search" />
   <kbd>/</kbd>
@@ -105,12 +137,13 @@ data-aria-dark="Switch to auto color mode">
   <aside id="lside" class="sy-lside md:w-72 md:shrink-0 print:hidden">
     <div class="sy-lside-inner md:sticky">
       <div class="sy-scrollbar p-6">
-        <div class="globaltoc" data-expand-depth="2"><p class="caption" role="heading" aria-level="3"><span class="caption-text">Tutorials</span></p>
+        <div class="globaltoc" data-expand-depth="1"><p class="caption" role="heading" aria-level="3"><span class="caption-text">Tutorials</span></p>
 <ul>
 <li class="toctree-l1 _expand"><a class="reference internal" href="tutorials/quickstart.html">Quickstart</a></li>
 </ul>
 <p class="caption" role="heading" aria-level="3"><span class="caption-text">How-to guides</span></p>
 <ul>
+<li class="toctree-l1 _expand"><a class="reference internal" href="howto/verify-a-run.html">Check a run after moving its logs</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="howto/mongodb-setup.html">Store logs in MongoDB</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="howto/serve-mode.html">Stream logs to a central server</a></li>
 </ul>
@@ -135,7 +168,61 @@ data-aria-dark="Switch to auto color mode">
       <i class="i-lucide close"></i>
     </button>
     <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
-<li><a class="reference internal" href="#unreleased">Unreleased</a></li>
+<li><a class="reference internal" href="#v0-5-0-2026-12-29">v0.5.0 - 2026-12-29</a><ul>
+<li><a class="reference internal" href="#enhancements">Enhancements</a></li>
+<li><a class="reference internal" href="#ci">CI</a></li>
+<li><a class="reference internal" href="#documentation">Documentation</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#v0-4-3-2026-12-19">v0.4.3 - 2026-12-19</a><ul>
+<li><a class="reference internal" href="#security">Security</a></li>
+<li><a class="reference internal" href="#id1">CI</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#v0-4-2-2026-12-08">v0.4.2 - 2026-12-08</a><ul>
+<li><a class="reference internal" href="#id2">CI</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#v0-4-0-2026-08-11">v0.4.0 - 2026-08-11</a><ul>
+<li><a class="reference internal" href="#id3">Enhancements</a></li>
+<li><a class="reference internal" href="#bugfixes">Bugfixes</a></li>
+<li><a class="reference internal" href="#id4">Documentation</a></li>
+<li><a class="reference internal" href="#id5">CI</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#v0-3-0-2026-08-11">v0.3.0 - 2026-08-11</a><ul>
+<li><a class="reference internal" href="#breaking">Breaking</a></li>
+<li><a class="reference internal" href="#id6">Bugfixes</a></li>
+<li><a class="reference internal" href="#refactoring">Refactoring</a></li>
+<li><a class="reference internal" href="#id7">Enhancements</a></li>
+<li><a class="reference internal" href="#id8">Documentation</a></li>
+<li><a class="reference internal" href="#id9">CI</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#v0-2-0-2026-03-08">v0.2.0 - 2026-03-08</a><ul>
+<li><a class="reference internal" href="#id10">Breaking</a></li>
+<li><a class="reference internal" href="#id11">Bugfixes</a></li>
+<li><a class="reference internal" href="#id12">Enhancements</a></li>
+<li><a class="reference internal" href="#id13">Refactoring</a></li>
+<li><a class="reference internal" href="#id14">Documentation</a></li>
+<li><a class="reference internal" href="#id15">CI</a></li>
+<li><a class="reference internal" href="#tests">Tests</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#v0-1-1-2025-07-20">v0.1.1 - 2025-07-20</a><ul>
+<li><a class="reference internal" href="#maintenance">Maintenance</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#v0-1-0-2025-07-20">v0.1.0 - 2025-07-20</a><ul>
+<li><a class="reference internal" href="#id16">Bugfixes</a></li>
+<li><a class="reference internal" href="#buildsystem">Buildsystem</a></li>
+<li><a class="reference internal" href="#id17">Documentation</a></li>
+<li><a class="reference internal" href="#id18">Enhancements</a></li>
+<li><a class="reference internal" href="#id19">Maintenance</a></li>
+<li><a class="reference internal" href="#project">Project</a></li>
+<li><a class="reference internal" href="#id20">Tests</a></li>
+</ul>
+</li>
 </ul>
 </div><a class="js-repo-stats repo-stats flex items-center" href="https://github.com/HaoZeke/bless"
   data-type="github" data-user="HaoZeke" data-repo="bless">
@@ -159,8 +246,8 @@ data-aria-dark="Switch to auto color mode">
     </span>
   </span>
 </a><div class="edit-this-page">
-  <a href="https://github.com/HaoZeke/bless/blob/main/docs/orgmode/changelog.org">Edit this page</a>
-</div><div id="ethical-ad-placement" data-ea-publisher="readthedocs"></div></div>
+  <a href="https://github.com/HaoZeke/bless/blob/main/CHANGELOG.md">Edit this page</a>
+</div></div>
   </aside>
   <div class="rside-overlay js-menu" role="button" aria-label="Close Table of Contents" aria-controls="rside" aria-expanded="false"></div>
   <main class="sy-main w-full max-sm:max-w-full print:pt-6">
@@ -188,48 +275,311 @@ data-aria-dark="Switch to auto color mode">
   </div>
 </div><div class="flex flex-col break-words justify-between">
       <div class="relative min-w-0 max-w-6xl px-6 pb-6 pt-8 xl:px-12">
-  <div class="copy-page-wrapper relative pb-4 lg:absolute lg:top-8 lg:right-6 xl:right-12">
-  <div id="copy-page-trigger">
-    <button
-      type="button"
-      class="js-copy px-3 py-1 inline-flex items-center gap-1"
-      data-url="https://bless.rgoswami.me/_sources/changelog.rst.txt"
-    >
-      <i class="i-lucide" data-icon="copy"></i>
-      <span>Copy page</span>
-    </button>
-    <button class="js-menu px-2 py-1" type="button" aria-label="More actions"
-      aria-haspopup="menu" aria-expanded="false" aria-controls="copy-page-content">
-      <i class="i-lucide chevron-down"></i>
-    </button>
-  </div>
-  <div id="copy-page-content" role="menu" aria-orientation="vertical" aria-hidden="true">
-    <div role="presentation">
-      <div class="flex flex-col" role="group">
-        <button class="js-copy" type="button" role="menuitem"
-          data-url="https://bless.rgoswami.me/_sources/changelog.rst.txt">
-          <span class="iconify-icon">
-            <i class="i-lucide" data-icon="copy"></i>
-          </span>
-          <span>Copy page</span>
-        </button>
-        <a role="menuitem" href="https://bless.rgoswami.me/_sources/changelog.rst.txt" target="_blank" rel="nofollow"><iconify-icon icon="bi:code-slash"></iconify-icon>
-            <span>View Source</span></a><a role="menuitem" href="https://chatgpt.com/?hints=search&q=Read%20https%3A//bless.rgoswami.me/_sources/changelog.rst.txt%20so%20I%20can%20ask%20questions%20about%20it." target="_blank" rel="nofollow">
-          <iconify-icon icon="bi:openai"></iconify-icon>
-          <span>Open in ChatGPT</span>
-        </a><a role="menuitem" href="https://claude.ai/new?q=Read%20https%3A//bless.rgoswami.me/_sources/changelog.rst.txt%20so%20I%20can%20ask%20questions%20about%20it." target="_blank" rel="nofollow">
-          <iconify-icon icon="bi:claude"></iconify-icon>
-          <span>Open in Claude</span>
-        </a></div>
-    </div>
-  </div>
-</div><article class="yue dark-code" role="main">
+  <article class="yue dark-code" role="main">
           <section id="changelog">
-<h1>Changelog<a class="headerlink" href="#changelog" title="Link to this heading">¶</a></h1>
-<p>See <a class="reference external" href="https://github.com/HaoZeke/bless/blob/main/CHANGELOG.md">CHANGELOG.md</a> in the repository root for the full version history.</p>
-<section id="unreleased">
-<h2>Unreleased<a class="headerlink" href="#unreleased" title="Link to this heading">¶</a></h2>
-<p>The edit link on each manual page opens its Org source.</p>
+<h1>Changelog<a class="headerlink" href="#changelog" title="Link to this heading">#</a></h1>
+<p>All notable changes to this project will be documented in this file. See <a class="reference external" href="https://www.conventionalcommits.org/">conventional commits</a> for commit guidelines.</p>
+<section id="v0-5-0-2026-12-29">
+<h2>v0.5.0 - 2026-12-29<a class="headerlink" href="#v0-5-0-2026-12-29" title="Link to this heading">#</a></h2>
+<section id="enhancements">
+<h3>Enhancements<a class="headerlink" href="#enhancements" title="Link to this heading">#</a></h3>
+<ul class="simple">
+<li><p>Cap’n Proto-first <code class="docutils literal notranslate"><span class="pre">--receipt</span> <span class="pre">PATH</span></code> writing atomic, symlink-safe binary <code class="docutils literal notranslate"><span class="pre">RunReceipt</span></code> (<code class="docutils literal notranslate"><span class="pre">schema/bless_receipt.capnp</span></code>, <code class="docutils literal notranslate"><span class="pre">&#64;0xc44a417484848b35;</span></code>) with run UUID, monotonic duration, exit code, terminating signal, Unix <code class="docutils literal notranslate"><span class="pre">getrusage(RUSAGE_CHILDREN)</span></code> peak RSS (<code class="docutils literal notranslate"><span class="pre">max_rss_kib</span></code>), hostname, <code class="docutils literal notranslate"><span class="pre">SLURM_*</span></code> allocation metadata, streaming FIPS 180-4 SHA-256 digests of finalized gzip logs, and scrubbed/redacted variable names</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">bless</span> <span class="pre">receipt</span> <span class="pre">PATH</span> <span class="pre">[--json]</span></code> subcommand decoding binary receipts under strict <code class="docutils literal notranslate"><span class="pre">CAPNP-01</span></code> bounds (64 KiB cap, traversal/nesting limits, trailing-byte rejection, zero binary-to-JSON fallback) with opt-in JSON inspection projection</p></li>
+<li><p>Global <code class="docutils literal notranslate"><span class="pre">--dir</span> <span class="pre">DIR</span></code> targeting default <code class="docutils literal notranslate"><span class="pre">{label}_{uuid}.log.gz</span></code> output and <code class="docutils literal notranslate"><span class="pre">ls</span></code>/<code class="docutils literal notranslate"><span class="pre">show</span></code>/<code class="docutils literal notranslate"><span class="pre">fetch</span></code> queries</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">--scrub-env</span> <span class="pre">VAR</span></code> (strip from child env alongside <code class="docutils literal notranslate"><span class="pre">MONGODB_URI</span></code>) and <code class="docutils literal notranslate"><span class="pre">--redact-env</span> <span class="pre">VAR</span></code> (keep in child env, redact values as <code class="docutils literal notranslate"><span class="pre">[REDACTED]</span></code> in logs and receipts)</p></li>
+<li><p>Graceful Slurm <code class="docutils literal notranslate"><span class="pre">SIGTERM</span></code> (and <code class="docutils literal notranslate"><span class="pre">SIGINT</span></code>) forwarding to child process groups with configurable <code class="docutils literal notranslate"><span class="pre">--term-grace-secs</span></code> (default 10s), pipe drain, gzip finalization, and receipt write</p></li>
+</ul>
+</section>
+<section id="ci">
+<h3>CI<a class="headerlink" href="#ci" title="Link to this heading">#</a></h3>
+<ul class="simple">
+<li><p>Install <code class="docutils literal notranslate"><span class="pre">capnproto</span></code> in default Linux and macOS CI checks for unconditional <code class="docutils literal notranslate"><span class="pre">schema/bless_receipt.capnp</span></code> compilation</p></li>
+</ul>
+</section>
+<section id="documentation">
+<h3>Documentation<a class="headerlink" href="#documentation" title="Link to this heading">#</a></h3>
+<ul class="simple">
+<li><p>Document <code class="docutils literal notranslate"><span class="pre">schema/bless_receipt.capnp</span></code>, <code class="docutils literal notranslate"><span class="pre">--receipt</span></code>, <code class="docutils literal notranslate"><span class="pre">bless</span> <span class="pre">receipt</span></code>, <code class="docutils literal notranslate"><span class="pre">--dir</span></code>, <code class="docutils literal notranslate"><span class="pre">--scrub-env</span></code>, <code class="docutils literal notranslate"><span class="pre">--redact-env</span></code>, and <code class="docutils literal notranslate"><span class="pre">--term-grace-secs</span></code></p></li>
+</ul>
+</section>
+</section>
+<section id="v0-4-3-2026-12-19">
+<h2>v0.4.3 - 2026-12-19<a class="headerlink" href="#v0-4-3-2026-12-19" title="Link to this heading">#</a></h2>
+<section id="security">
+<h3>Security<a class="headerlink" href="#security" title="Link to this heading">#</a></h3>
+<ul class="simple">
+<li><p>Harden filesystem writes, symlink guards, UTF-8 parsing, and child process environment isolation.</p></li>
+</ul>
+</section>
+<section id="id1">
+<h3>CI<a class="headerlink" href="#id1" title="Link to this heading">#</a></h3>
+<ul class="simple">
+<li><p>Clippy and test <code class="docutils literal notranslate"><span class="pre">--features</span> <span class="pre">mongodb,serve</span></code> on check-serve; MSRV cargo check <code class="docutils literal notranslate"><span class="pre">--features</span> <span class="pre">mongodb,serve</span></code></p></li>
+</ul>
+</section>
+</section>
+<section id="v0-4-2-2026-12-08">
+<h2>v0.4.2 - 2026-12-08<a class="headerlink" href="#v0-4-2-2026-12-08" title="Link to this heading">#</a></h2>
+<section id="id2">
+<h3>CI<a class="headerlink" href="#id2" title="Link to this heading">#</a></h3>
+<ul class="simple">
+<li><p>Use <code class="docutils literal notranslate"><span class="pre">pixi-version:</span> <span class="pre">latest</span></code> in <code class="docutils literal notranslate"><span class="pre">ci_docs.yml</span></code> to support <code class="docutils literal notranslate"><span class="pre">pixi.lock</span></code> v7 for GitHub Pages deployment.</p></li>
+</ul>
+</section>
+</section>
+<hr class="docutils" />
+<section id="v0-4-0-2026-08-11">
+<h2>v0.4.0 - 2026-08-11<a class="headerlink" href="#v0-4-0-2026-08-11" title="Link to this heading">#</a></h2>
+<section id="id3">
+<h3>Enhancements<a class="headerlink" href="#id3" title="Link to this heading">#</a></h3>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">bless</span> <span class="pre">ls</span></code>, <code class="docutils literal notranslate"><span class="pre">bless</span> <span class="pre">show</span> <span class="pre">&lt;id&gt;</span></code>, and <code class="docutils literal notranslate"><span class="pre">bless</span> <span class="pre">fetch</span> <span class="pre">&lt;id&gt;</span></code> query local gzip runs; <code class="docutils literal notranslate"><span class="pre">--use-mongodb</span></code> queries <code class="docutils literal notranslate"><span class="pre">bless.commands</span></code></p></li>
+</ul>
+</section>
+<section id="bugfixes">
+<h3>Bugfixes<a class="headerlink" href="#bugfixes" title="Link to this heading">#</a></h3>
+<ul class="simple">
+<li><p>Combined <code class="docutils literal notranslate"><span class="pre">--use-mongodb</span></code> gzip archives TRACE through ERROR; drop the Info|Warn-only filter</p></li>
+<li><p>Serve session gzip uses <code class="docutils literal notranslate"><span class="pre">[rfc3339</span> <span class="pre">LEVEL]</span> <span class="pre">message</span></code>; listSessions sets duration and exitCode and lists closed sessions</p></li>
+</ul>
+</section>
+<section id="id4">
+<h3>Documentation<a class="headerlink" href="#id4" title="Link to this heading">#</a></h3>
+<ul class="simple">
+<li><p>CLI reference and README cover the query subcommands</p></li>
+</ul>
+</section>
+<section id="id5">
+<h3>CI<a class="headerlink" href="#id5" title="Link to this heading">#</a></h3>
+<ul class="simple">
+<li><p>Clippy and test <code class="docutils literal notranslate"><span class="pre">--features</span> <span class="pre">mongodb,serve</span></code> on check-serve; MSRV cargo check <code class="docutils literal notranslate"><span class="pre">--features</span> <span class="pre">mongodb,serve</span></code></p></li>
+</ul>
+</section>
+</section>
+<section id="v0-3-0-2026-08-11">
+<h2>v0.3.0 - 2026-08-11<a class="headerlink" href="#v0-3-0-2026-08-11" title="Link to this heading">#</a></h2>
+<section id="breaking">
+<h3>Breaking<a class="headerlink" href="#breaking" title="Link to this heading">#</a></h3>
+<ul class="simple">
+<li><p>Default <code class="docutils literal notranslate"><span class="pre">cargo</span> <span class="pre">install</span> <span class="pre">bless</span></code> is gzip-only; <code class="docutils literal notranslate"><span class="pre">--use-mongodb</span></code> requires <code class="docutils literal notranslate"><span class="pre">--features</span> <span class="pre">mongodb</span></code></p></li>
+<li><p>Crate is a CLI, not a stable library; only <code class="docutils literal notranslate"><span class="pre">run</span></code>, <code class="docutils literal notranslate"><span class="pre">BlessError</span></code>, and <code class="docutils literal notranslate"><span class="pre">runner</span></code> stay public</p></li>
+</ul>
+</section>
+<section id="id6">
+<h3>Bugfixes<a class="headerlink" href="#id6" title="Link to this heading">#</a></h3>
+<ul class="simple">
+<li><p>Close the remote session if logger, persist, or run fails after <code class="docutils literal notranslate"><span class="pre">--remote</span></code> connect</p></li>
+<li><p>Close the remote session even if the final writeBatch fails</p></li>
+<li><p>Drop RemoteSession close handle without <code class="docutils literal notranslate"><span class="pre">let</span> <span class="pre">_</span> <span class="pre">=</span></code> on the JoinHandle (clippy -D warnings)</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">--serve</span> <span class="pre">:port</span></code> binds <code class="docutils literal notranslate"><span class="pre">127.0.0.1</span></code>, not <code class="docutils literal notranslate"><span class="pre">0.0.0.0</span></code></p></li>
+<li><p>Sanitize session label/uuid; finish the gzip and evict the session on close</p></li>
+<li><p>Drop unused BlessError::CommandFailed; command failures are exit codes, not errors</p></li>
+<li><p>Print a bless error’s source when Display does not already include it</p></li>
+<li><p>Recover gzip log and flush from a poisoned encoder mutex instead of panicking</p></li>
+<li><p>Stream GridFS uploads from disk instead of buffering the gzip in memory</p></li>
+<li><p>Split gzip names insert <code class="docutils literal notranslate"><span class="pre">_stdout</span></code>/<code class="docutils literal notranslate"><span class="pre">_stderr</span></code> before the extension so <code class="docutils literal notranslate"><span class="pre">-o</span> <span class="pre">build_log.gz</span></code> no longer collapses both streams</p></li>
+<li><p>Stdout gzip keeps Info and Trace only; Warn and Error go to the stderr gzip</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">-o</span> <span class="pre">-</span></code> writes no gzip files, with or without <code class="docutils literal notranslate"><span class="pre">--split</span></code></p></li>
+<li><p>Start TRACE (label/uuid) is emitted from setup_logger on every logging path</p></li>
+<li><p>Mongo persist uploads the gzip files the logger opened; <code class="docutils literal notranslate"><span class="pre">--use-mongodb</span> <span class="pre">-o</span> <span class="pre">-</span></code> is a config error</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">--use-mongodb</span> <span class="pre">--split</span></code> stores one document per stream (<code class="docutils literal notranslate"><span class="pre">stream:</span> <span class="pre">stdout|stderr</span></code>); combined runs write <code class="docutils literal notranslate"><span class="pre">stream:</span> <span class="pre">&quot;&quot;</span></code></p></li>
+<li><p>Persist to <code class="docutils literal notranslate"><span class="pre">bless.commands</span></code> by default; <code class="docutils literal notranslate"><span class="pre">--db</span></code>/<code class="docutils literal notranslate"><span class="pre">--collection</span></code> or <code class="docutils literal notranslate"><span class="pre">MONGODB_DB</span></code>/<code class="docutils literal notranslate"><span class="pre">MONGODB_COLLECTION</span></code> override</p></li>
+<li><p>Do not list all databases on persist</p></li>
+</ul>
+</section>
+<section id="refactoring">
+<h3>Refactoring<a class="headerlink" href="#refactoring" title="Link to this heading">#</a></h3>
+<ul class="simple">
+<li><p>Hide <code class="docutils literal notranslate"><span class="pre">cli</span></code>, <code class="docutils literal notranslate"><span class="pre">db</span></code>, <code class="docutils literal notranslate"><span class="pre">logger</span></code>, <code class="docutils literal notranslate"><span class="pre">rpc</span></code>, <code class="docutils literal notranslate"><span class="pre">serve</span></code>, <code class="docutils literal notranslate"><span class="pre">storage_backends</span></code>, and generated <code class="docutils literal notranslate"><span class="pre">bless_log_capnp</span></code></p></li>
+</ul>
+</section>
+<section id="id7">
+<h3>Enhancements<a class="headerlink" href="#id7" title="Link to this heading">#</a></h3>
+<ul class="simple">
+<li><p>Optional <code class="docutils literal notranslate"><span class="pre">mongodb</span></code> feature gates the MongoDB client, <code class="docutils literal notranslate"><span class="pre">--use-mongodb</span></code>, and related flags</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">--serve</span> <span class="pre">ADDR</span></code> runs the server without a dummy command</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">--remote</span> <span class="pre">ADDR</span></code> streams logs via capnp; <code class="docutils literal notranslate"><span class="pre">--local</span></code> keeps a gzip</p></li>
+<li><p>Unique compound index on <code class="docutils literal notranslate"><span class="pre">(run_uuid,</span> <span class="pre">stream)</span></code> and non-unique index on <code class="docutils literal notranslate"><span class="pre">(label,</span> <span class="pre">start_time)</span></code> after connect</p></li>
+<li><p>get_db_gzip.py downloads GridFS blobs when storage is gridfs or gzip_blob_id is set</p></li>
+</ul>
+</section>
+<section id="id8">
+<h3>Documentation<a class="headerlink" href="#id8" title="Link to this heading">#</a></h3>
+<ul class="simple">
+<li><p>Install and MongoDB howto require <code class="docutils literal notranslate"><span class="pre">--features</span> <span class="pre">mongodb</span></code> for <code class="docutils literal notranslate"><span class="pre">--use-mongodb</span></code></p></li>
+<li><p>Drop public cf-ci references; use generic log-filtering examples</p></li>
+<li><p>Align Sphinx/orgmode setup so RST is generated, not committed</p></li>
+<li><p>Site chrome: inline logo, author link, TurtleTech footer</p></li>
+<li><p>Analytics: Plausible to Umami, plus Antics tracker; closed-path TurtleTech SVG</p></li>
+</ul>
+</section>
+<section id="id9">
+<h3>CI<a class="headerlink" href="#id9" title="Link to this heading">#</a></h3>
+<ul class="simple">
+<li><p>Test the optional <code class="docutils literal notranslate"><span class="pre">mongodb</span></code> feature on the default job (<code class="docutils literal notranslate"><span class="pre">clippy</span></code>/<code class="docutils literal notranslate"><span class="pre">test</span> <span class="pre">--features</span> <span class="pre">mongodb</span> <span class="pre">--locked</span></code>)</p></li>
+<li><p>Release workflow for Zenodo DOI minting</p></li>
+<li><p>Docs deploy path, write permissions, and CNAME for GitHub Pages</p></li>
+<li><p>MSRV 1.74 cargo check --locked (default, --features serve, and --features mongodb)</p></li>
+<li><p>cargo test --locked on the default matrix; cargo test --locked --features serve</p></li>
+<li><p>contents: read on the CI workflow; apt-get update before capnproto</p></li>
+</ul>
+</section>
+</section>
+<section id="v0-2-0-2026-03-08">
+<h2>v0.2.0 - 2026-03-08<a class="headerlink" href="#v0-2-0-2026-03-08" title="Link to this heading">#</a></h2>
+<section id="id10">
+<h3>Breaking<a class="headerlink" href="#id10" title="Link to this heading">#</a></h3>
+<ul class="simple">
+<li><p>Clap 4 requires <code class="docutils literal notranslate"><span class="pre">--</span></code> before the wrapped command (<code class="docutils literal notranslate"><span class="pre">bless</span> <span class="pre">[OPTIONS]</span> <span class="pre">--</span> <span class="pre">COMMAND</span> <span class="pre">[ARGS...]</span></code>)</p></li>
+</ul>
+</section>
+<section id="id11">
+<h3>Bugfixes<a class="headerlink" href="#id11" title="Link to this heading">#</a></h3>
+<ul class="simple">
+<li><p>Exit code passthrough: bless now returns the wrapped command’s exit code (closes #7)</p></li>
+<li><p>Version string from env!(“CARGO_PKG_VERSION”) instead of hardcoded (closes #26)</p></li>
+<li><p>Graceful error handling in gzip writer (no panics on write/flush failures)</p></li>
+<li><p>Proper error types via BlessError (thiserror) replacing io::Error mapping</p></li>
+</ul>
+</section>
+<section id="id12">
+<h3>Enhancements<a class="headerlink" href="#id12" title="Link to this heading">#</a></h3>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">--no-timestamp</span></code> flag for clean stdout output, useful for piping to cf-ci</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">--format=jsonl</span></code> output mode for structured JSON lines on stdout</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">-o,</span> <span class="pre">--output</span></code> flag for explicit output path; <code class="docutils literal notranslate"><span class="pre">-o</span> <span class="pre">-</span></code> for stdout only (closes #25)</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">--split</span></code> flag for separate stdout/stderr gzip files (closes #20)</p></li>
+<li><p>Signal forwarding: ctrl-c kills the child process (closes #23)</p></li>
+<li><p>Serve mode (feature-gated): capnp RPC log aggregation server (closes #22)</p></li>
+</ul>
+</section>
+<section id="id13">
+<h3>Refactoring<a class="headerlink" href="#id13" title="Link to this heading">#</a></h3>
+<ul class="simple">
+<li><p>Migrated clap 3 (builder API) to clap 4 (derive API)</p></li>
+<li><p>Switched to tokio::process::Command (native async, no spawn_blocking)</p></li>
+<li><p>Introduced BlessError enum (thiserror) for typed error handling</p></li>
+<li><p>main() returns ExitCode instead of process::exit() for clean shutdown</p></li>
+<li><p>Removed unused dependencies: wild, async-trait</p></li>
+</ul>
+</section>
+<section id="id14">
+<h3>Documentation<a class="headerlink" href="#id14" title="Link to this heading">#</a></h3>
+<ul class="simple">
+<li><p>Sphinx documentation site with Shibuya theme (Diataxis structure) (closes #3, #4)</p></li>
+<li><p>Tutorial, how-to guides (cf-ci, MongoDB, serve), reference docs</p></li>
+<li><p>Contributing guide with project structure</p></li>
+</ul>
+</section>
+<section id="id15">
+<h3>CI<a class="headerlink" href="#id15" title="Link to this heading">#</a></h3>
+<ul class="simple">
+<li><p>GitHub Actions: cargo test + clippy + fmt on ubuntu + macos (closes #13)</p></li>
+<li><p>Serve feature validation with capnpc</p></li>
+<li><p>Documentation build and deploy to GitHub Pages</p></li>
+</ul>
+</section>
+<section id="tests">
+<h3>Tests<a class="headerlink" href="#tests" title="Link to this heading">#</a></h3>
+<ul class="simple">
+<li><p>Rewrote test suite to exercise run_command directly</p></li>
+<li><p>Added CLI parsing tests via clap try_parse_from</p></li>
+<li><p>Exit code passthrough test</p></li>
+</ul>
+</section>
+</section>
+<section id="v0-1-1-2025-07-20">
+<h2>v0.1.1 - 2025-07-20<a class="headerlink" href="#v0-1-1-2025-07-20" title="Link to this heading">#</a></h2>
+<section id="maintenance">
+<h3>Maintenance<a class="headerlink" href="#maintenance" title="Link to this heading">#</a></h3>
+<ul class="simple">
+<li><p>Bump patch - (aca7dbe) - HaoZeke</p></li>
+<li><p>Rework name for crates - (ded4f97) - HaoZeke</p></li>
+</ul>
+</section>
+</section>
+<section id="v0-1-0-2025-07-20">
+<h2>v0.1.0 - 2025-07-20<a class="headerlink" href="#v0-1-0-2025-07-20" title="Link to this heading">#</a></h2>
+<section id="id16">
+<h3>Bugfixes<a class="headerlink" href="#id16" title="Link to this heading">#</a></h3>
+<ul class="simple">
+<li><p>Store outputs for failing commands - (917763f) - HaoZeke</p></li>
+</ul>
+</section>
+<section id="buildsystem">
+<h3>Buildsystem<a class="headerlink" href="#buildsystem" title="Link to this heading">#</a></h3>
+<ul class="simple">
+<li><p>Add deps for timestamping - (5d19e31) - HaoZeke</p></li>
+</ul>
+</section>
+<section id="id17">
+<h3>Documentation<a class="headerlink" href="#id17" title="Link to this heading">#</a></h3>
+<ul class="simple">
+<li><p>Add a minor comment on conventions - (299babd) - HaoZeke</p></li>
+<li><p>Regenerate from org - (cf501c3) - HaoZeke</p></li>
+<li><p>Add more details about the mongodb backend - (88b2960) - HaoZeke</p></li>
+<li><p>Update details - (622c42f) - HaoZeke</p></li>
+<li><p>Add generated readme - (a085b70) - HaoZeke</p></li>
+<li><p>Add some information on using mongo - (dad3a24) - HaoZeke</p></li>
+<li><p>Add details on included components - (f13d483) - HaoZeke</p></li>
+</ul>
+</section>
+<section id="id18">
+<h3>Enhancements<a class="headerlink" href="#id18" title="Link to this heading">#</a></h3>
+<ul class="simple">
+<li><p>Add a small helper script - (faeff03) - HaoZeke</p></li>
+<li><p>Timestamp mongodb entries - (1654339) - HaoZeke</p></li>
+<li><p>Cleanup logger, enforce design - (bfa24e9) - HaoZeke</p></li>
+<li><p>Cleanup, use a struct for keywords - (273212d) - HaoZeke</p></li>
+<li><p>Reimplement mongodb backend - (e50ccba) - HaoZeke</p></li>
+<li><p>Add start and end time - (ed3f564) - HaoZeke</p></li>
+<li><p>Real-time command outputCloses gh-16.Closes gh-14. - (abec80c) - HaoZeke</p></li>
+<li><p>Use fern for handling log data - (c9c6971) - HaoZeke</p></li>
+<li><p>Ensure mpirun works alright - (f65d33f) - HaoZeke</p></li>
+<li><p>Modular design and use actual data - (68483dd) - HaoZeke</p></li>
+<li><p>Basic first pass at insertion into MongoDB - (bffcb21) - HaoZeke</p></li>
+<li><p>Switch to async - (69c9567) - HaoZeke</p></li>
+<li><p>Refactor into modules - (820063d) - HaoZeke</p></li>
+<li><p>Simpler and safer with duct - (330a750) - HaoZeke</p></li>
+<li><p>Start with a baseline implementation - (d558c13) - HaoZeke</p></li>
+</ul>
+</section>
+<section id="id19">
+<h3>Maintenance<a class="headerlink" href="#id19" title="Link to this heading">#</a></h3>
+<ul class="simple">
+<li><p>Prep for release - (46d3051) - HaoZeke</p></li>
+<li><p>Add a baseline cocogitto config - (5705178) - HaoZeke</p></li>
+<li><p>Publicize and restructure for tests - (5786e42) - HaoZeke</p></li>
+<li><p>Prevent double timestamping files - (f8bec97) - HaoZeke</p></li>
+<li><p>Finish cleanup - (0499f4b) - HaoZeke</p></li>
+<li><p>Implement warn and error correctly - (7091b55) - HaoZeke</p></li>
+<li><p>Add back file information - (e9a5b3b) - HaoZeke</p></li>
+<li><p>Bump version - (e9effdb) - HaoZeke</p></li>
+<li><p>Use fern, disable FileStorage for now - (1ce5f8e) - HaoZeke</p></li>
+<li><p>Try using more packages - (46fd37c) - HaoZeke</p></li>
+<li><p>Refactor into files for DB - (745743f) - HaoZeke</p></li>
+<li><p>First attempt at a mongod connection - (d18cb9b) - HaoZeke</p></li>
+<li><p>Actually call finish - (bfd574d) - HaoZeke</p></li>
+<li><p>Add tokio for eventual mongod stuff - (5588e78) - HaoZeke</p></li>
+<li><p>Minor cleanup - (07f4020) - HaoZeke</p></li>
+<li><p>Add wild for better globs - (efa59a3) - HaoZeke</p></li>
+</ul>
+</section>
+<section id="project">
+<h3>Project<a class="headerlink" href="#project" title="Link to this heading">#</a></h3>
+<ul class="simple">
+<li><p>Initialize with defaults - (f70f8af) - HaoZeke</p></li>
+</ul>
+</section>
+<section id="id20">
+<h3>Tests<a class="headerlink" href="#id20" title="Link to this heading">#</a></h3>
+<ul class="simple">
+<li><p>Rework for new structure - (1116f62) - HaoZeke</p></li>
+<li><p>Add basic ones for gh-7 - (565c62f) - HaoZeke</p></li>
+</ul>
+<p>Changelog generated by <a class="reference external" href="https://github.com/cocogitto/cocogitto">cocogitto</a>.</p>
+</section>
 </section>
 </section>
 
@@ -250,26 +600,26 @@ data-aria-dark="Switch to auto color mode">
 </div>
 <footer class="sy-foot">
   <div class="sy-foot-inner sy-container mx-auto">
-    <div class="manual-services" role="group" aria-label="Reading, citations and statistics">
-      <a href="https://antics.turtletech.us/share/f39fa7a4-4411-45cf-8385-b5cc5e4ed5e8">
-        <img src="_static/badges/antics-badge.svg" alt="Stats by Antics" width="172" height="36" loading="lazy" referrerpolicy="no-referrer">
-      </a>
-      <a href="https://scimap.rgoswami.me/reports/bless#adoption">
-        <img src="_static/badges/meerkat-badge.svg" alt="Tracked with Meerkat" width="188" height="36" loading="lazy" referrerpolicy="no-referrer">
-      </a>
-      <a href="https://scimap.rgoswami.me/reports/bless#citation">
-        <img src="_static/badges/ookcite-badge.svg" alt="Cite with OokCite" width="172" height="36" loading="lazy" referrerpolicy="no-referrer">
-      </a>
-      <a href="https://snapper.turtletech.us/community/">
-        <img src="_static/badges/snapper-badge.svg" alt="Read with Snapper" width="172" height="36" loading="lazy" referrerpolicy="no-referrer">
-      </a>
-      <button type="button" class="sembr-toggle" aria-pressed="false">
-        One sentence per line <span class="sembr-state">off</span>
-      </button>
-      <a class="service-provider" href="https://turtletech.us/">TurtleTech ehf</a>
-    </div>
+    <div class="meerkat-services" role="group" aria-label="Reading, citations and statistics">
+  <a href="https://antics.turtletech.us/share/f39fa7a4-4411-45cf-8385-b5cc5e4ed5e8">
+    <img src="_static/badges/antics-badge.svg" alt="Stats by Antics" width="172" height="36" loading="lazy">
+  </a>
+  <a href="https://scimap.rgoswami.me/reports/bless#adoption">
+    <img src="_static/badges/meerkat-badge.svg" alt="Tracked with Meerkat" width="188" height="36" loading="lazy">
+  </a>
+  <a href="https://scimap.rgoswami.me/reports/bless#citation">
+    <img src="_static/badges/ookcite-badge.svg" alt="Cite with OokCite" width="172" height="36" loading="lazy">
+  </a>
+  <a href="https://snapper.turtletech.us/community/">
+    <img src="_static/badges/snapper-badge.svg" alt="Read with Snapper" width="172" height="36" loading="lazy">
+  </a>
+  <button type="button" class="sembr-toggle" aria-pressed="false">
+    One sentence per line <span class="sembr-state">off</span>
+  </button>
+  <a class="service-provider" href="https://turtletech.us/">TurtleTech ehf</a>
+</div>
     <div class="sy-foot-reserved md:flex justify-between items-center">
-      <div class="sy-foot-copyright"><p>2024--present, <a href="https://rgoswami.me">Rohit Goswami</a></p>
+      <div class="sy-foot-copyright"><p>2027, Rohit Goswami</p>
   
   <p>
     Made with
@@ -278,15 +628,20 @@ data-aria-dark="Switch to auto color mode">
     
     <a href="https://shibuya.lepture.com">Shibuya theme</a>.
   </p>
-</div> <div class="sy-foot-socials">
-<a href="https://github.com/HaoZeke/bless" aria-label="GitHub">
-  <iconify-icon icon="simple-icons:github"></iconify-icon>
-</a></div>
+</div>
+      <div class="sy-foot-socials">
+  <a href="https://github.com/HaoZeke/bless" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div>
     </div>
   </div>
 </footer>
       <script src="_static/documentation_options.js?v=1dd76d02"></script>
       <script src="_static/doctools.js?v=fd6eb6e6"></script>
       <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
-      <script src="_static/shibuya.js?v=cac61aee"></script></body>
+      <script src="_static/clipboard.min.js?v=a7894cd8"></script>
+      <script src="_static/copybutton.js?v=fc97db16"></script>
+      <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="_static/design-tabs.js?v=fcb327ea"></script>
+      <script defer="defer" src="_static/meerkat-events.js?v=51b12565"></script>
+      <script src="_static/shibuya.js?v=50760d75"></script></body>
 </html>

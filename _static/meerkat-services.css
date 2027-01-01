@@ -1,0 +1,31 @@
+/* The services at the foot of every page. */
+.meerkat-services {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem 1rem;
+  padding: 1rem 0;
+}
+.meerkat-services :is(a, button) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: inherit;
+}
+.meerkat-services img {
+  max-width: 100%;
+  height: auto;
+}
+.meerkat-services .service-provider {
+  font-size: 0.9em;
+  text-decoration: underline;
+}
+.meerkat-services :focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+/* The reader's script marks the page once it can split the sentences. */
+html:not([data-sembr]) .meerkat-services .sembr-toggle {
+  display: none;
+}

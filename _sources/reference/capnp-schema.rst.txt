@@ -1,8 +1,9 @@
+.. Written by meerkat from capnp-schema.org
+
 ==================
 Cap'n Proto Schema
 ==================
 
-    :Author: Rohit Goswami
 
 
 Overview
@@ -61,6 +62,12 @@ LogArtifact
     +-----------+------------+----------------------------------------------------+
     | sha256    | Data       | Raw 32-byte FIPS 180-4 SHA-256 digest              |
     +-----------+------------+----------------------------------------------------+
+
+A rotated stream has one ``LogArtifact`` per part, in part order.
+The first path uses the original filename. Later paths carry the part
+number. The size and digest cover each complete gzip file, including the
+header and trailer. The frame size and traversal limits also apply to the
+whole list of parts.
 
 SlurmMeta
 ~~~~~~~~~
