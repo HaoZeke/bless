@@ -187,3 +187,154 @@ fn a_lost_log_cannot_be_replaced_by_a_different_file_at_finish() {
     assert!(!dir.join("run.bin").exists());
     assert_eq!(fs::read(dir.join("run.gz")).unwrap(), b"other\n");
 }
+
+#[test]
+fn rotation_is_per_stream_and_every_segment_is_queryable() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path();
+    let out = capture(
+        dir,
+        &["--split", "--rotate-bytes", "1"],
+        "printf 'first\\nsecond\\n'; printf 'third\\nfourth\\n' >&2",
+    );
+    success(&out);
+    let checked = verify(dir, &[]);
+    success(&checked);
+    let run: serde_json::Value = serde_json::from_slice(&checked.stdout).unwrap();
+    let logs = run["logs"].as_array().unwrap();
+    let id = run["run_uuid"].as_str().unwrap();
+    let show = bless(dir).args(["show", id]).output().unwrap();
+    success(&show);
+    let rows = String::from_utf8(show.stdout).unwrap();
+    assert_eq!(rows.lines().count(), logs.len() + 1);
+    let mut rendered = String::new();
+    for log in logs {
+        use std::io::Read;
+        let name = log["name"].as_str().unwrap();
+        assert!(rows.contains(name));
+        let file = fs::File::open(dir.join(name)).unwrap();
+        let mut text = String::new();
+        flate2::read::GzDecoder::new(file).read_to_string(&mut text).unwrap();
+        assert_eq!(text.lines().count(), 1);
+        rendered.push_str(&text);
+    }
+    for word in ["first", "second", "third", "fourth"] {
+        assert_eq!(rendered.matches(word).count(), 1);
+    }
+    for stream in ["stdout", "stderr"] {
+        assert!(rows.contains(&format!("_{stream}.part000002.log.gz")));
+    }
+    let dest = dir.join("copies");
+    fs::create_dir(&dest).unwrap();
+    success(&bless(&dest).arg("--dir").arg(dir).args(["fetch", id]).output().unwrap());
+    assert_eq!(fs::read_dir(&dest).unwrap().count(), logs.len());
+    let missing = dir.join(format!("run_{id}_stdout.part000002.log.gz"));
+    fs::remove_file(&missing).unwrap();
+    reject(&verify(dir, &[]));
+}
+
+#[test]
+fn a_blocked_rotation_keeps_both_streams_readable_and_omits_the_receipt() {
+    use std::io::Read;
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path();
+    let occupied = dir.join("r_stdout.part000002.log.gz");
+    fs::write(&occupied, b"existing").unwrap();
+    let out = capture(
+        dir,
+        &["--split", "-o", "r.log.gz", "--rotate-bytes", "1"],
+        "echo first; echo next; echo other >&2",
+    );
+    assert!(!out.status.success());
+    assert!(!dir.join("run.bin").exists());
+    assert_eq!(fs::read(&occupied).unwrap(), b"existing");
+    for (stream, word) in [("stdout", "first"), ("stderr", "other")] {
+        let path = dir.join(format!("r_{stream}.log.gz"));
+        let mut text = String::new();
+        flate2::read::GzDecoder::new(fs::File::open(path).unwrap())
+            .read_to_string(&mut text)
+            .unwrap();
+        assert!(text.contains(word));
+    }
+}
+
+#[test]
+fn capture_settings_are_explicit_strict_and_preserve_all_redactions() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path();
+    let config = dir.join("bless.json");
+    fs::write(
+        &config,
+        r#"{"label":"default","dir":"logs","split":true,"redact_env":["ALPHA"],"scrub_env":["GAMMA"]}"#,
+    )
+    .unwrap();
+    success(&bless(dir).args(["-o", "-", "--", "true"]).output().unwrap());
+    assert!(!dir.join("logs").exists());
+    let out = bless(dir)
+        .args(["--config", "bless.json", "--label", "chosen", "--redact-env", "BETA", "--receipt", "run.bin"])
+        .args(["--", "sh", "-c", "echo \"$ALPHA $BETA $GAMMA\"; test -z \"$GAMMA\" && echo gone"])
+        .env("ALPHA", "first-value")
+        .env("BETA", "second-value")
+        .env("GAMMA", "third-value")
+        .output()
+        .unwrap();
+    success(&out);
+    let text = String::from_utf8(out.stdout).unwrap();
+    assert!(text.contains("gone"));
+    assert!(!text.contains("-value"));
+    let out = verify(dir, &["--dir", "logs"]);
+    success(&out);
+    let run: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    let logs = run["logs"].as_array().unwrap();
+    assert_eq!(logs.len(), 2);
+    assert!(logs.iter().all(|log| log["name"].as_str().unwrap().starts_with("chosen_")));
+    for body in [
+        r#"{"args":["touch","ran"]}"#,
+        r#"{"command":"touch ran"}"#,
+        r#"{"redact_en":["ALPHA"]}"#,
+        r#"{"rotate_bytes":0}"#,
+        r#"{"split":true,"split":false}"#,
+    ] {
+        fs::write(&config, body).unwrap();
+        let out = bless(dir)
+            .args(["--config", "bless.json", "--", "touch", "ran"])
+            .output()
+            .unwrap();
+        assert!(!out.status.success());
+        assert!(!dir.join("ran").exists());
+    }
+}
+
+#[test]
+fn an_offline_bundle_contains_only_pinned_files_and_can_be_rechecked() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path();
+    success(&capture(dir, &["--split", "-o", "run.gz"], "echo hello; echo world >&2"));
+    let bytes = fs::read(dir.join("run.bin")).unwrap();
+    let digest = format!("{:x}", Sha256::digest(&bytes));
+    fs::write(dir.join("unrelated"), b"other").unwrap();
+    let pack = |name: &str| {
+        bless(dir)
+            .args(["pack", "run.bin", "--receipt-sha256", &digest, "--job-id", "4123", "-o", name])
+            .output()
+            .unwrap()
+    };
+    success(&pack("bundle.tar.gz"));
+    let bundle = fs::read(dir.join("bundle.tar.gz")).unwrap();
+    reject(&pack("bundle.tar.gz"));
+    success(&pack("another.tar.gz"));
+    assert_eq!(bundle, fs::read(dir.join("another.tar.gz")).unwrap());
+    let dest = dir.join("unpacked");
+    fs::create_dir(&dest).unwrap();
+    success(&Command::new("tar")
+        .current_dir(&dest)
+        .args(["-xzf", "../bundle.tar.gz"])
+        .output()
+        .unwrap());
+    assert_eq!(fs::read_dir(&dest).unwrap().count(), 3);
+    assert_eq!(fs::read(dest.join("run.bin")).unwrap(), bytes);
+    success(&verify(&dest, &["--receipt-sha256", &digest]));
+    fs::write(dir.join("run_stdout.log.gz"), b"changed").unwrap();
+    reject(&pack("broken.tar.gz"));
+    assert!(!dir.join("broken.tar.gz").exists());
+}
