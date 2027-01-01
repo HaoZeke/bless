@@ -8,6 +8,7 @@ use capnp_rpc::twoparty::VatNetwork;
 use capnp_rpc::RpcSystem;
 use futures::AsyncReadExt;
 use log::{Level, Log, Metadata, Record};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::mpsc as std_mpsc;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -20,49 +21,41 @@ pub struct PendingLine {
     message: String,
 }
 
-/// A logger that buffers log lines for later batch-sending to a remote server.
-/// Lines are collected via the `log::Log` trait (sync) and drained by the
-/// async runtime when ready.
+const MAX_QUEUED_LINES: usize = 4096;
+const MAX_QUEUED_BYTES: usize = 8 * 1024 * 1024;
+const RPC_TIMEOUT: Duration = Duration::from_secs(30);
+
+/// Synchronous log callbacks never block the task that drains this queue.
+/// Exceeding either limit makes the capture incomplete and fails finish().
 #[derive(Clone)]
 pub struct RemoteLogger {
-    sender: std_mpsc::Sender<PendingLine>,
+    sender: std_mpsc::SyncSender<PendingLine>,
+    bytes: Arc<AtomicUsize>,
+    lost: Arc<AtomicBool>,
 }
 
 impl RemoteLogger {
     pub fn new() -> (Self, std_mpsc::Receiver<PendingLine>) {
-        let (tx, rx) = std_mpsc::channel();
-        (Self { sender: tx }, rx)
+        let (sender, rx) = std_mpsc::sync_channel(MAX_QUEUED_LINES);
+        (Self {
+            sender,
+            bytes: Arc::new(AtomicUsize::new(0)),
+            lost: Arc::new(AtomicBool::new(false)),
+        }, rx)
     }
 
-    /// Drain all buffered lines and send them in batches to the remote sink.
-    /// Call this periodically or after the command finishes.
-    #[allow(dead_code)]
-    pub async fn flush_to_sink(
-        rx: &std_mpsc::Receiver<PendingLine>,
-        sink: &log_sink::Client,
-    ) -> Result<(), capnp::Error> {
-        let lines: Vec<_> = rx.try_iter().collect();
-        if lines.is_empty() {
-            return Ok(());
+    fn drain(&self, rx: &Mutex<std_mpsc::Receiver<PendingLine>>) -> Result<Vec<PendingLine>, BlessError> {
+        let rx = rx.lock().map_err(|_| BlessError::Rpc("remote log receiver is unavailable".into()))?;
+        let lines: Vec<_> = rx.try_iter().take(MAX_QUEUED_LINES).collect();
+        let size = lines.iter().map(|line| line.message.len()).sum::<usize>();
+        self.bytes.fetch_sub(size, Ordering::Relaxed);
+        Ok(lines)
+    }
+
+    fn check_capacity(&self) -> Result<(), BlessError> {
+        if self.lost.load(Ordering::Relaxed) {
+            return Err(BlessError::Rpc("remote capture incomplete, log queue full or closed".into()));
         }
-
-        let mut request = sink.write_batch_request();
-        let mut builder = request.get().init_lines(lines.len() as u32);
-
-        for (i, line) in lines.iter().enumerate() {
-            let mut entry = builder.reborrow().get(i as u32);
-            entry.set_timestamp(line.timestamp);
-            entry.set_level(match line.level {
-                Level::Trace => log_line::Level::Trace,
-                Level::Debug => log_line::Level::Debug,
-                Level::Info => log_line::Level::Info,
-                Level::Warn => log_line::Level::Warn,
-                Level::Error => log_line::Level::Error,
-            });
-            entry.set_message(&line.message);
-        }
-
-        request.send().promise.await?;
         Ok(())
     }
 }
@@ -73,17 +66,24 @@ impl Log for RemoteLogger {
     }
 
     fn log(&self, record: &Record) {
-        if self.enabled(record.metadata()) {
-            let timestamp = SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .map(|d| d.as_secs_f64())
-                .unwrap_or(0.0);
-
-            let _ = self.sender.send(PendingLine {
-                timestamp,
-                level: record.level(),
-                message: record.args().to_string(),
-            });
+        if !self.enabled(record.metadata()) || self.lost.load(Ordering::Relaxed) {
+            return;
+        }
+        let message = record.args().to_string();
+        let size = message.len();
+        if self.bytes.fetch_update(Ordering::Relaxed, Ordering::Relaxed, |count| {
+            count.checked_add(size).filter(|n| *n <= MAX_QUEUED_BYTES)
+        }).is_err() {
+            self.lost.store(true, Ordering::Relaxed);
+            return;
+        }
+        let timestamp = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_secs_f64())
+            .unwrap_or(0.0);
+        if self.sender.try_send(PendingLine {timestamp, level: record.level(), message}).is_err() {
+            self.bytes.fetch_sub(size, Ordering::Relaxed);
+            self.lost.store(true, Ordering::Relaxed);
         }
     }
 
@@ -99,19 +99,14 @@ pub async fn close_session(
     let mut request = sink.close_request();
     request.get().set_exit_code(exit_code);
     request.get().set_duration(duration);
-    request.send().promise.await?;
+    tokio::time::timeout(RPC_TIMEOUT, request.send().promise)
+        .await
+        .map_err(|_| capnp::Error::failed("remote log request timed out".into()))??;
     Ok(())
 }
 
 fn rpc_err(err: capnp::Error) -> BlessError {
     BlessError::Rpc(err.to_string())
-}
-
-fn drain_pending(rx: &Mutex<std_mpsc::Receiver<PendingLine>>) -> Vec<PendingLine> {
-    rx.lock()
-        .expect("remote log receiver mutex poisoned")
-        .try_iter()
-        .collect()
 }
 
 async fn send_lines(sink: &log_sink::Client, lines: &[PendingLine]) -> Result<(), capnp::Error> {
@@ -135,7 +130,9 @@ async fn send_lines(sink: &log_sink::Client, lines: &[PendingLine]) -> Result<()
         entry.set_message(&line.message);
     }
 
-    request.send().promise.await?;
+    tokio::time::timeout(RPC_TIMEOUT, request.send().promise)
+        .await
+        .map_err(|_| capnp::Error::failed("remote log request timed out".into()))??;
     Ok(())
 }
 
@@ -145,7 +142,8 @@ pub struct RemoteSession {
     sink: log_sink::Client,
     rx: Arc<Mutex<std_mpsc::Receiver<PendingLine>>>,
     flush_stop: Option<tokio::sync::oneshot::Sender<()>>,
-    flush_task: Option<tokio::task::JoinHandle<()>>,
+    flush_task: Option<tokio::task::JoinHandle<Result<(), BlessError>>>,
+    flush_error: Option<BlessError>,
     closed: bool,
 }
 
@@ -183,7 +181,10 @@ impl RemoteSession {
                 .unwrap_or(0.0);
             meta.set_start_time(start);
         }
-        let reply = request.send().promise.await.map_err(rpc_err)?;
+        let reply = tokio::time::timeout(RPC_TIMEOUT, request.send().promise)
+            .await
+            .map_err(|_| BlessError::Rpc("opening remote session timed out".into()))?
+            .map_err(rpc_err)?;
         let sink = reply.get().map_err(rpc_err)?.get_sink().map_err(rpc_err)?;
 
         let (logger, rx) = RemoteLogger::new();
@@ -193,6 +194,7 @@ impl RemoteSession {
             rx: Arc::new(Mutex::new(rx)),
             flush_stop: None,
             flush_task: None,
+            flush_error: None,
             closed: false,
         };
         session.start_flusher();
@@ -206,18 +208,17 @@ impl RemoteSession {
     fn start_flusher(&mut self) {
         let sink = self.sink.clone();
         let rx = Arc::clone(&self.rx);
+        let logger = self.logger.clone();
         let (stop_tx, mut stop_rx) = tokio::sync::oneshot::channel();
         let task = tokio::task::spawn_local(async move {
             let mut interval = tokio::time::interval(Duration::from_millis(100));
             interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
             loop {
                 tokio::select! {
-                    _ = &mut stop_rx => break,
+                    _ = &mut stop_rx => return Ok(()),
                     _ = interval.tick() => {
-                        let lines = drain_pending(&rx);
-                        if !lines.is_empty() {
-                            let _ = send_lines(&sink, &lines).await;
-                        }
+                        let lines = logger.drain(&rx)?;
+                        send_lines(&sink, &lines).await.map_err(rpc_err)?;
                     }
                 }
             }
@@ -226,19 +227,22 @@ impl RemoteSession {
         self.flush_task = Some(task);
     }
 
-    /// Stop the flusher, send remaining lines, then close the session.
-    ///
-    /// A failed final writeBatch still attempts close so the server can
-    /// finalize the gzip and write the index.
+    /// Preserve the first delivery error. Attempt close even on failure so
+    /// the server can finalize partial logs with a nonzero status.
     pub async fn finish(mut self, exit_code: i32, duration: &str) -> Result<(), BlessError> {
         self.stop_flusher().await;
-        let lines = drain_pending(&self.rx);
-        let send_result = send_lines(&self.sink, &lines).await.map_err(rpc_err);
-        let close_result = close_session(&self.sink, exit_code, duration)
-            .await
-            .map_err(rpc_err);
+        let write = async {
+            if let Some(error) = self.flush_error.take() {
+                return Err(error);
+            }
+            let lines = self.logger.drain(&self.rx)?;
+            send_lines(&self.sink, &lines).await.map_err(rpc_err)?;
+            self.logger.check_capacity()
+        }.await;
+        let status = if write.is_err() && exit_code == 0 { 1 } else { exit_code };
+        let close = close_session(&self.sink, status, duration).await.map_err(rpc_err);
         self.closed = true;
-        send_result.and(close_result)
+        write.and(close)
     }
 
     async fn stop_flusher(&mut self) {
@@ -246,7 +250,10 @@ impl RemoteSession {
             let _ = tx.send(());
         }
         if let Some(task) = self.flush_task.take() {
-            let _ = task.await;
+            self.flush_error = match task.await {
+                Ok(result) => result.err(),
+                Err(err) => Some(BlessError::Rpc(format!("remote log task failed: {err}"))),
+            };
         }
     }
 }
@@ -415,6 +422,26 @@ mod tests {
                 assert_eq!(exit_code.load(Ordering::SeqCst), 7);
             })
             .await;
+    }
+
+    #[test]
+    fn remote_backlog_has_a_byte_and_record_budget() {
+        for (size, count) in [(1, MAX_QUEUED_LINES), (1024 * 1024, 8)] {
+            let (logger, rx) = RemoteLogger::new();
+            let line = "x".repeat(size);
+            let record = |s: &str| {
+                logger.log(&Record::builder().args(format_args!("{s}")).level(Level::Info).build());
+            };
+            for _ in 0..count {
+                record(&line);
+            }
+            assert!(logger.check_capacity().is_ok());
+            record(&line);
+            assert!(logger.check_capacity().is_err());
+            assert_eq!(logger.drain(&Mutex::new(rx)).unwrap().len(), count);
+            assert_eq!(logger.bytes.load(Ordering::Relaxed), 0);
+            assert!(logger.check_capacity().is_err());
+        }
     }
 
     #[tokio::test]
