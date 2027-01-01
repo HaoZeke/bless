@@ -24,7 +24,12 @@ pub(crate) struct LocalRunFile {
 
 pub(crate) async fn run(query: &QueryCommand, cli: &Cli) -> Result<(), BlessError> {
     #[cfg(feature = "mongodb")]
-    if cli.use_mongodb && matches!(query, QueryCommand::Verify { .. } | QueryCommand::Pack { .. }) {
+    if cli.use_mongodb
+        && matches!(
+            query,
+            QueryCommand::Verify { .. } | QueryCommand::Pack { .. }
+        )
+    {
         return Err(BlessError::Config(
             "verify and pack require local logs".into(),
         ));
@@ -78,9 +83,11 @@ fn run_local(query: &QueryCommand, src_dir: &Path, dest_dir: &Path) -> Result<()
             let matched = resolve_id(&runs, id)?;
             fetch_local_to(src_dir, dest_dir, &matched, output.as_deref())
         }
-        QueryCommand::Receipt { .. } | QueryCommand::Verify { .. } | QueryCommand::Pack { .. } => Err(BlessError::Config(
-            "receipt query must be handled before local directory dispatch".into(),
-        )),
+        QueryCommand::Receipt { .. } | QueryCommand::Verify { .. } | QueryCommand::Pack { .. } => {
+            Err(BlessError::Config(
+                "receipt query must be handled before local directory dispatch".into(),
+            ))
+        }
     }
 }
 
@@ -218,9 +225,11 @@ async fn run_mongo(query: &QueryCommand, cli: &Cli) -> Result<(), BlessError> {
             let docs = unique_mongo_docs(docs, id)?;
             fetch_mongo(&storage, &docs, output.as_deref()).await
         }
-        QueryCommand::Receipt { .. } | QueryCommand::Verify { .. } | QueryCommand::Pack { .. } => Err(BlessError::Config(
-            "--use-mongodb cannot be combined with `receipt`".into(),
-        )),
+        QueryCommand::Receipt { .. } | QueryCommand::Verify { .. } | QueryCommand::Pack { .. } => {
+            Err(BlessError::Config(
+                "--use-mongodb cannot be combined with `receipt`".into(),
+            ))
+        }
     }
 }
 
@@ -433,7 +442,9 @@ fn fetch_local_to(
             counts[slot] += 1;
             let number = part_number(&run.filename);
             if counts[slot] != number || run.label != matched[0].label {
-                return Err(BlessError::Config(format!("missing or conflicting parts for {uuid}")));
+                return Err(BlessError::Config(format!(
+                    "missing or conflicting parts for {uuid}"
+                )));
             }
             let base = dest_dir.join(format!("{uuid}{suffix}.log.gz"));
             let dest = part_path(&base, number);

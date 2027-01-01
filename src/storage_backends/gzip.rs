@@ -94,7 +94,8 @@ impl Capture {
         if let Some(encoder) = self.active.take() {
             let writer = encoder.finish()?;
             writer.file.sync_all()?;
-            self.completed.push((writer.size, writer.hash.finalize().into()));
+            self.completed
+                .push((writer.size, writer.hash.finalize().into()));
         }
         Ok(())
     }
@@ -103,7 +104,9 @@ impl Capture {
         let size = line.len() as u64;
         if self.active.is_some()
             && self.rendered > 0
-            && self.rotate_bytes.is_some_and(|limit| self.rendered.saturating_add(size) > limit)
+            && self
+                .rotate_bytes
+                .is_some_and(|limit| self.rendered.saturating_add(size) > limit)
         {
             self.close()?;
             let next = part_path(path, self.completed.len() + 1);
@@ -296,7 +299,10 @@ mod tests {
         // Replace the sink with a read-only descriptor while it is still open.
         out.lock_encoder().active.as_mut().unwrap().get_mut().file =
             File::open(out.path()).unwrap();
-        let line = Record::builder().args(format_args!("line")).level(Level::Info).build();
+        let line = Record::builder()
+            .args(format_args!("line"))
+            .level(Level::Info)
+            .build();
         failed.log(&line);
         assert!(out.lock_encoder().failure.is_some());
         err.log(&line);
@@ -306,10 +312,15 @@ mod tests {
             stderr_gzip: Some(Box::new(err.clone())),
         };
         let first = handles.finish_all().unwrap_err().to_string();
-        assert_eq!(failed.finish().unwrap_err().to_string(), first.trim_start_matches("I/O error: "));
+        assert_eq!(
+            failed.finish().unwrap_err().to_string(),
+            first.trim_start_matches("I/O error: ")
+        );
         assert!(err.lock_encoder().active.is_none());
         let mut text = String::new();
-        GzDecoder::new(File::open(err.path()).unwrap()).read_to_string(&mut text).unwrap();
+        GzDecoder::new(File::open(err.path()).unwrap())
+            .read_to_string(&mut text)
+            .unwrap();
         assert!(text.contains("line"));
     }
 

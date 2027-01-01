@@ -49,7 +49,10 @@ fn verifies_a_failed_child_and_detects_a_same_size_edit() {
     let dir = tmp.path();
     let out = capture(dir, &["-o", "run.gz"], "echo content; exit 7");
     assert_eq!(out.status.code(), Some(7));
-    let digest = format!("{:x}", Sha256::digest(fs::read(dir.join("run.bin")).unwrap()));
+    let digest = format!(
+        "{:x}",
+        Sha256::digest(fs::read(dir.join("run.bin")).unwrap())
+    );
     let out = verify(dir, &["--receipt-sha256", &digest, "--job-id", "4123"]);
     success(&out);
     let row: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
@@ -73,7 +76,11 @@ fn verifies_both_streams_only_inside_the_selected_directory() {
     let dir = tmp.path();
     let src = dir.join("before");
     fs::create_dir(&src).unwrap();
-    let out = capture(dir, &["--split", "-o", "before/a.log.gz"], "echo hi; echo err >&2");
+    let out = capture(
+        dir,
+        &["--split", "-o", "before/a.log.gz"],
+        "echo hi; echo err >&2",
+    );
     success(&out);
     reject(&verify(dir, &[]));
     fs::rename(&src, dir.join("after")).unwrap();
@@ -113,7 +120,16 @@ fn receipt_destination_is_exclusive_before_and_after_the_run() {
             cmd.arg("--split");
         }
         let out = cmd
-            .args(["--receipt", receipt, "-o", output, "--", "sh", "-c", "touch ran"])
+            .args([
+                "--receipt",
+                receipt,
+                "-o",
+                output,
+                "--",
+                "sh",
+                "-c",
+                "touch ran",
+            ])
             .output()
             .unwrap();
         assert!(!out.status.success());
@@ -139,8 +155,21 @@ fn logs_and_receipts_stay_private_with_a_permissive_umask() {
     let dir = tmp.path();
     let out = Command::new("sh")
         .current_dir(dir)
-        .args(["-c", "umask 000; exec \"$@\"", "sh", env!("CARGO_BIN_EXE_bless")])
-        .args(["--receipt", "run.bin", "--split", "-o", "r.gz", "--", "true"])
+        .args([
+            "-c",
+            "umask 000; exec \"$@\"",
+            "sh",
+            env!("CARGO_BIN_EXE_bless"),
+        ])
+        .args([
+            "--receipt",
+            "run.bin",
+            "--split",
+            "-o",
+            "r.gz",
+            "--",
+            "true",
+        ])
         .output()
         .unwrap();
     success(&out);
@@ -182,7 +211,11 @@ fn a_pipe_still_open_after_the_child_exits_cannot_produce_a_complete_receipt() {
 fn a_lost_log_cannot_be_replaced_by_a_different_file_at_finish() {
     let tmp = tempfile::tempdir().unwrap();
     let dir = tmp.path();
-    let out = capture(dir, &["-o", "run.gz"], "mv run.gz old.gz; echo other > run.gz; echo one");
+    let out = capture(
+        dir,
+        &["-o", "run.gz"],
+        "mv run.gz old.gz; echo other > run.gz; echo one",
+    );
     assert!(!out.status.success());
     assert!(!dir.join("run.bin").exists());
     assert_eq!(fs::read(dir.join("run.gz")).unwrap(), b"other\n");
@@ -214,7 +247,9 @@ fn rotation_is_per_stream_and_every_segment_is_queryable() {
         assert!(rows.contains(name));
         let file = fs::File::open(dir.join(name)).unwrap();
         let mut text = String::new();
-        flate2::read::GzDecoder::new(file).read_to_string(&mut text).unwrap();
+        flate2::read::GzDecoder::new(file)
+            .read_to_string(&mut text)
+            .unwrap();
         assert_eq!(text.lines().count(), 1);
         rendered.push_str(&text);
     }
@@ -226,7 +261,14 @@ fn rotation_is_per_stream_and_every_segment_is_queryable() {
     }
     let dest = dir.join("copies");
     fs::create_dir(&dest).unwrap();
-    success(&bless(&dest).arg("--dir").arg(dir).args(["fetch", id]).output().unwrap());
+    success(
+        &bless(&dest)
+            .arg("--dir")
+            .arg(dir)
+            .args(["fetch", id])
+            .output()
+            .unwrap(),
+    );
     assert_eq!(fs::read_dir(&dest).unwrap().count(), logs.len());
     let missing = dir.join(format!("run_{id}_stdout.part000002.log.gz"));
     fs::remove_file(&missing).unwrap();
@@ -271,8 +313,22 @@ fn capture_settings_are_explicit_strict_and_preserve_all_redactions() {
     success(&bless(dir).args(["-o", "-", "--", "true"]).output().unwrap());
     assert!(!dir.join("logs").exists());
     let out = bless(dir)
-        .args(["--config", "bless.json", "--label", "chosen", "--redact-env", "BETA", "--receipt", "run.bin"])
-        .args(["--", "sh", "-c", "echo \"$ALPHA $BETA $GAMMA\"; test -z \"$GAMMA\" && echo gone"])
+        .args([
+            "--config",
+            "bless.json",
+            "--label",
+            "chosen",
+            "--redact-env",
+            "BETA",
+            "--receipt",
+            "run.bin",
+        ])
+        .args([
+            "--",
+            "sh",
+            "-c",
+            "echo \"$ALPHA $BETA $GAMMA\"; test -z \"$GAMMA\" && echo gone",
+        ])
         .env("ALPHA", "first-value")
         .env("BETA", "second-value")
         .env("GAMMA", "third-value")
@@ -287,7 +343,9 @@ fn capture_settings_are_explicit_strict_and_preserve_all_redactions() {
     let run: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
     let logs = run["logs"].as_array().unwrap();
     assert_eq!(logs.len(), 2);
-    assert!(logs.iter().all(|log| log["name"].as_str().unwrap().starts_with("chosen_")));
+    assert!(logs
+        .iter()
+        .all(|log| log["name"].as_str().unwrap().starts_with("chosen_")));
     for body in [
         r#"{"args":["touch","ran"]}"#,
         r#"{"command":"touch ran"}"#,
@@ -309,13 +367,26 @@ fn capture_settings_are_explicit_strict_and_preserve_all_redactions() {
 fn an_offline_bundle_contains_only_pinned_files_and_can_be_rechecked() {
     let tmp = tempfile::tempdir().unwrap();
     let dir = tmp.path();
-    success(&capture(dir, &["--split", "-o", "run.gz"], "echo hello; echo world >&2"));
+    success(&capture(
+        dir,
+        &["--split", "-o", "run.gz"],
+        "echo hello; echo world >&2",
+    ));
     let bytes = fs::read(dir.join("run.bin")).unwrap();
     let digest = format!("{:x}", Sha256::digest(&bytes));
     fs::write(dir.join("unrelated"), b"other").unwrap();
     let pack = |name: &str| {
         bless(dir)
-            .args(["pack", "run.bin", "--receipt-sha256", &digest, "--job-id", "4123", "-o", name])
+            .args([
+                "pack",
+                "run.bin",
+                "--receipt-sha256",
+                &digest,
+                "--job-id",
+                "4123",
+                "-o",
+                name,
+            ])
             .output()
             .unwrap()
     };
@@ -326,11 +397,13 @@ fn an_offline_bundle_contains_only_pinned_files_and_can_be_rechecked() {
     assert_eq!(bundle, fs::read(dir.join("another.tar.gz")).unwrap());
     let dest = dir.join("unpacked");
     fs::create_dir(&dest).unwrap();
-    success(&Command::new("tar")
-        .current_dir(&dest)
-        .args(["-xzf", "../bundle.tar.gz"])
-        .output()
-        .unwrap());
+    success(
+        &Command::new("tar")
+            .current_dir(&dest)
+            .args(["-xzf", "../bundle.tar.gz"])
+            .output()
+            .unwrap(),
+    );
     assert_eq!(fs::read_dir(&dest).unwrap().count(), 3);
     assert_eq!(fs::read(dest.join("run.bin")).unwrap(), bytes);
     success(&verify(&dest, &["--receipt-sha256", &digest]));
@@ -344,12 +417,23 @@ fn cli_diagnostics_keep_argv_in_the_private_receipt_only() {
     let tmp = tempfile::tempdir().unwrap();
     let dir = tmp.path();
     let out = bless(dir)
-        .args(["--receipt", "run.bin", "-o", "run.gz", "--", "true", "argument-only-marker"])
+        .args([
+            "--receipt",
+            "run.bin",
+            "-o",
+            "run.gz",
+            "--",
+            "true",
+            "argument-only-marker",
+        ])
         .output()
         .unwrap();
     success(&out);
     assert!(!String::from_utf8_lossy(&out.stdout).contains("argument-only-marker"));
-    let result = bless(dir).args(["receipt", "run.bin", "--json"]).output().unwrap();
+    let result = bless(dir)
+        .args(["receipt", "run.bin", "--json"])
+        .output()
+        .unwrap();
     success(&result);
     let receipt: serde_json::Value = serde_json::from_slice(&result.stdout).unwrap();
     assert_eq!(receipt["args"][0], "argument-only-marker");

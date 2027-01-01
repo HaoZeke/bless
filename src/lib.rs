@@ -24,8 +24,8 @@ use crate::receipt::{
     RECEIPT_SCHEMA_VERSION,
 };
 use crate::runner::{
-    exit_code_from_status, normalize_scrub_env, run_in_directory, signal_from_status,
-    Redactor, RunOptions,
+    exit_code_from_status, normalize_scrub_env, run_in_directory, signal_from_status, Redactor,
+    RunOptions,
 };
 #[cfg(feature = "mongodb")]
 use crate::storage_backends::mongodb::{MongoDBStorage, SaveGzipBlobParams};
@@ -154,15 +154,21 @@ async fn run_parsed(cli: Cli) -> Result<ExitCode, BlessError> {
 async fn run_async(cli: Cli) -> Result<ExitCode, BlessError> {
     if cli.rotate_bytes.is_some() {
         if cli.query.is_some() || cli.gzip_output() == Some("-") {
-            return Err(BlessError::Config("--rotate-bytes requires a local capture".into()));
+            return Err(BlessError::Config(
+                "--rotate-bytes requires a local capture".into(),
+            ));
         }
         #[cfg(feature = "mongodb")]
         if cli.use_mongodb {
-            return Err(BlessError::Config("MongoDB stores one log per stream and cannot rotate".into()));
+            return Err(BlessError::Config(
+                "MongoDB stores one log per stream and cannot rotate".into(),
+            ));
         }
         #[cfg(feature = "serve")]
         if cli.serve.is_some() {
-            return Err(BlessError::Config("--rotate-bytes requires a local capture".into()));
+            return Err(BlessError::Config(
+                "--rotate-bytes requires a local capture".into(),
+            ));
         }
     }
     if let Some(ref query) = cli.query {
@@ -372,7 +378,10 @@ async fn run_local(
 
     if let Some(receipt_path) = cli.receipt.as_deref() {
         let logs = hash_gzip_artifacts(&handles.gzip_files())?;
-        if !handles.digests().eq(logs.iter().map(|log| (log.size_bytes, log.sha256))) {
+        if !handles
+            .digests()
+            .eq(logs.iter().map(|log| (log.size_bytes, log.sha256)))
+        {
             return Err(BlessError::Config(
                 "log contents changed during capture, refusing to write a receipt".into(),
             ));

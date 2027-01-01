@@ -387,7 +387,9 @@ async fn drain_readers(
     }
 }
 
-fn join_reader(res: Result<std::io::Result<bool>, tokio::task::JoinError>) -> Result<bool, BlessError> {
+fn join_reader(
+    res: Result<std::io::Result<bool>, tokio::task::JoinError>,
+) -> Result<bool, BlessError> {
     match res {
         Ok(result) => result.map_err(BlessError::Io),
         Err(err) if err.is_cancelled() => Ok(false),

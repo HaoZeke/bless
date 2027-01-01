@@ -32,19 +32,24 @@ pub(crate) fn parse() -> Result<Cli, BlessError> {
     let mut cli = Cli::from_arg_matches(&matches).unwrap_or_else(|error| error.exit());
     if cli.config.is_some() || cli.cwd.is_some() {
         if cli.query.is_some() {
-            return Err(BlessError::Config("--config and --cwd apply only to a command".into()));
+            return Err(BlessError::Config(
+                "--config and --cwd apply only to a command".into(),
+            ));
         }
         #[cfg(feature = "serve")]
         if cli.serve.is_some() {
-            return Err(BlessError::Config("--config and --cwd cannot configure a server".into()));
+            return Err(BlessError::Config(
+                "--config and --cwd cannot configure a server".into(),
+            ));
         }
     }
     let Some(path) = &cli.config else {
         return Ok(cli);
     };
     let data = crate::safe_fs::read_bounded_nofollow(path, MAX_SETTINGS_BYTES)?;
-    let settings: Settings = serde_json::from_slice(&data)
-        .map_err(|err| BlessError::Config(format!("invalid settings in {}: {err}", path.display())))?;
+    let settings: Settings = serde_json::from_slice(&data).map_err(|err| {
+        BlessError::Config(format!("invalid settings in {}: {err}", path.display()))
+    })?;
     let defaulted = |name| matches.value_source(name) == Some(ValueSource::DefaultValue);
     if defaulted("label") {
         cli.label = settings.label.unwrap_or(cli.label);

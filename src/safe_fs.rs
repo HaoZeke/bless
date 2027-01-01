@@ -5,9 +5,9 @@
 //! error instead of a write or read of the target.
 
 use std::fs::{self, File, OpenOptions};
-use std::io::{self, Read};
 #[cfg(any(feature = "serve", test))]
 use std::io::Write;
+use std::io::{self, Read};
 use std::path::Path;
 use tempfile::NamedTempFile;
 

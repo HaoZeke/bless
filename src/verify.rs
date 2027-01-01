@@ -103,7 +103,10 @@ fn load(input: &ReceiptFiles) -> Result<Inventory, BlessError> {
     if job_id.is_some() && run.job_id() != job_id {
         return Err(BlessError::Config("Slurm job ID mismatch".into()));
     }
-    if run.job_id().is_some_and(|id| id.chars().any(char::is_control)) {
+    if run
+        .job_id()
+        .is_some_and(|id| id.chars().any(char::is_control))
+    {
         return Err(BlessError::Config("invalid Slurm job ID".into()));
     }
     let mut seen = HashSet::new();
@@ -121,14 +124,13 @@ fn load(input: &ReceiptFiles) -> Result<Inventory, BlessError> {
         let (first, count) = streams[slot].get_or_insert_with(|| (name.clone(), 0));
         *count += 1;
         if crate::storage_backends::gzip::part_path(Path::new(first), *count) != Path::new(&name) {
-            return Err(BlessError::Config("missing or out-of-order log part".into()));
+            return Err(BlessError::Config(
+                "missing or out-of-order log part".into(),
+            ));
         }
         log.path = name;
     }
-    if !matches!(
-        streams,
-        [Some(_), None, None] | [None, Some(_), Some(_)]
-    ) {
+    if !matches!(streams, [Some(_), None, None] | [None, Some(_), Some(_)]) {
         return Err(BlessError::Config(
             "expected a combined log or a pair of split logs".into(),
         ));
@@ -172,10 +174,12 @@ impl Inventory {
     ) -> io::Result<()> {
         for log in &self.receipt.logs {
             let file = safe_fs::open_read_nofollow(&dir.join(&log.path))?;
-            let mismatch = || io::Error::new(
-                io::ErrorKind::InvalidData,
-                format!("size or SHA-256 mismatch for {}", log.path),
-            );
+            let mismatch = || {
+                io::Error::new(
+                    io::ErrorKind::InvalidData,
+                    format!("size or SHA-256 mismatch for {}", log.path),
+                )
+            };
             if file.metadata()?.len() != log.size_bytes {
                 return Err(mismatch());
             }
@@ -194,7 +198,11 @@ impl Inventory {
     }
 }
 
-pub(crate) fn verify(input: &ReceiptFiles, dir: Option<&Path>, json: bool) -> Result<(), BlessError> {
+pub(crate) fn verify(
+    input: &ReceiptFiles,
+    dir: Option<&Path>,
+    json: bool,
+) -> Result<(), BlessError> {
     let inventory = load(input)?;
     let dir = dir.unwrap_or_else(|| safe_fs::parent_dir(&input.path));
     inventory.visit_logs(dir, |_, reader| {
@@ -212,11 +220,16 @@ pub(crate) fn pack(
 ) -> Result<(), BlessError> {
     let inventory = load(input)?;
     let dir = dir.unwrap_or_else(|| safe_fs::parent_dir(&input.path));
-    let name = input.path.file_name().and_then(|s| s.to_str())
+    let name = input
+        .path
+        .file_name()
+        .and_then(|s| s.to_str())
         .ok_or_else(|| BlessError::Config("expected a UTF-8 receipt filename".into()))?;
     local_name(name)?;
     if inventory.receipt.logs.iter().any(|log| log.path == name) {
-        return Err(BlessError::Config("receipt and log have the same filename".into()));
+        return Err(BlessError::Config(
+            "receipt and log have the same filename".into(),
+        ));
     }
     if dest == Path::new("-") {
         return Err(BlessError::Config("pack requires an output file".into()));
