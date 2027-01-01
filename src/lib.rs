@@ -155,7 +155,11 @@ async fn run_parsed(cli: Cli) -> Result<ExitCode, BlessError> {
 async fn run_async(cli: Cli) -> Result<ExitCode, BlessError> {
     if cli.export_run_uuid {
         if cli.query.is_some()
-            || cli.scrub_env.iter().chain(&cli.redact_env).any(|v| v == "BLESS_RUN_UUID")
+            || cli
+                .scrub_env
+                .iter()
+                .chain(&cli.redact_env)
+                .any(|v| v == "BLESS_RUN_UUID")
         {
             return Err(BlessError::Config(
                 "--export-run-uuid needs a child and conflicts with masking or removing BLESS_RUN_UUID".into(),
@@ -348,27 +352,28 @@ async fn run_local(
     let start_time = SystemTime::now();
     let start_instant = Instant::now();
     let exported = cli.export_run_uuid.then_some(run_uuid);
-    let run_result = match run_in_directory(command, args, &run_opts, cli.cwd.as_deref(), exported).await {
-        Ok(res) => {
-            if !res.status.success() {
-                error!(
-                    "Command exited with status: {}",
-                    exit_code_from_status(res.status)
-                );
+    let run_result =
+        match run_in_directory(command, args, &run_opts, cli.cwd.as_deref(), exported).await {
+            Ok(res) => {
+                if !res.status.success() {
+                    error!(
+                        "Command exited with status: {}",
+                        exit_code_from_status(res.status)
+                    );
+                }
+                res
             }
-            res
-        }
-        Err(BlessError::Io(e)) => {
-            error!("Failed to run command: {redacted_cmd}");
-            error!("Error: {}", e);
-            handles.finish_all()?;
-            return Err(BlessError::Io(e));
-        }
-        Err(e) => {
-            handles.finish_all()?;
-            return Err(e);
-        }
-    };
+            Err(BlessError::Io(e)) => {
+                error!("Failed to run command: {redacted_cmd}");
+                error!("Error: {}", e);
+                handles.finish_all()?;
+                return Err(BlessError::Io(e));
+            }
+            Err(e) => {
+                handles.finish_all()?;
+                return Err(e);
+            }
+        };
     let elapsed = start_instant.elapsed();
     let end_time = SystemTime::now();
 
