@@ -14,6 +14,6 @@ jobs:
   docs:
     permissions:
       contents: write
-    uses: stackhands/.github/.github/workflows/docs-branch.yml@5f32bbaf32c05f02b53ee0672ddd13ac9c021e3d # main
+    uses: stackhands/.github/.github/workflows/docs-branch.yml@8adb8f414d438d4582504864d9c3d2f7a2ee366e # main
     with:
       cname: bless.rgoswami.me
