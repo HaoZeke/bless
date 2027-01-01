@@ -42,10 +42,43 @@ fn open_encoder(path: &Path) -> io::Result<Encoder> {
     Ok(GzEncoder::new(writer, Compression::default()))
 }
 
+/// Part one keeps the original path. Later parts are standalone gzip files.
+pub(crate) fn part_path(first: &Path, part: usize) -> PathBuf {
+    if part == 1 {
+        return first.to_path_buf();
+    }
+    let name = first.file_name().unwrap_or_default().to_string_lossy();
+    let stem = name
+        .strip_suffix(".log.gz")
+        .or_else(|| name.strip_suffix(".gz"))
+        .unwrap_or(&name);
+    first.with_file_name(format!("{stem}.part{part:06}.log.gz"))
+}
+
+/// Only accept the spelling produced by part_path, preserving dots in labels.
+pub(crate) fn part_stem(stem: &str) -> (&str, usize) {
+    if let Some((base, digits)) = stem.rsplit_once(".part") {
+        if let Ok(part) = digits.parse::<usize>() {
+            if part >= 2 && digits == format!("{part:06}") {
+                return (base, part);
+            }
+        }
+    }
+    (stem, 1)
+}
+
+pub(crate) fn part_number(name: &str) -> usize {
+    name.strip_suffix(".log.gz")
+        .map(|stem| part_stem(stem).1)
+        .unwrap_or(1)
+}
+
 struct Capture {
     active: Option<Encoder>,
     completed: Vec<(u64, [u8; 32])>,
     failure: Option<io::Error>,
+    rotate_bytes: Option<u64>,
+    rendered: u64,
 }
 
 impl Capture {
@@ -66,8 +99,21 @@ impl Capture {
         Ok(())
     }
 
-    fn write_line(&mut self, line: &str) -> io::Result<()> {
+    fn write_line(&mut self, path: &Path, line: &str) -> io::Result<()> {
+        let size = line.len() as u64;
+        if self.active.is_some()
+            && self.rendered > 0
+            && self.rotate_bytes.is_some_and(|limit| self.rendered.saturating_add(size) > limit)
+        {
+            self.close()?;
+            let next = part_path(path, self.completed.len() + 1);
+            self.active = Some(open_encoder(&next).map_err(|e| {
+                io::Error::new(e.kind(), format!("cannot open {}: {e}", next.display()))
+            })?);
+            self.rendered = 0;
+        }
         if let Some(encoder) = &mut self.active {
+            self.rendered = self.rendered.saturating_add(size);
             encoder.write_all(line.as_bytes())?;
             // Make live output readable before the trailer is written.
             encoder.flush()?;
@@ -91,6 +137,8 @@ impl GzipLogWrapper {
             active,
             completed: Vec::new(),
             failure: None,
+            rotate_bytes: None,
+            rendered: 0,
         };
         Ok(Self {
             encoder: Arc::new(Mutex::new(state)),
@@ -100,6 +148,18 @@ impl GzipLogWrapper {
 
     pub fn path(&self) -> &Path {
         &self.path
+    }
+
+    pub(crate) fn rotate_at(&self, limit: std::num::NonZeroU64) {
+        self.lock_encoder().rotate_bytes = Some(limit.get());
+    }
+
+    pub(crate) fn paths(&self) -> impl Iterator<Item = PathBuf> + '_ {
+        let parts = {
+            let state = self.lock_encoder();
+            state.completed.len() + usize::from(state.active.is_some())
+        };
+        (1..=parts).map(|number| part_path(self.path(), number))
     }
 
     fn lock_encoder(&self) -> std::sync::MutexGuard<'_, Capture> {
@@ -141,7 +201,7 @@ impl Log for GzipLogWrapper {
             );
             let mut state = self.lock_encoder();
             if state.failure.is_none() {
-                let result = state.write_line(&line);
+                let result = state.write_line(&self.path, &line);
                 state.record(result);
             }
         }

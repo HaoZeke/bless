@@ -78,6 +78,10 @@ pub(crate) struct Cli {
     #[arg(short, long)]
     pub output: Option<String>,
 
+    /// Rotate each local gzip stream between records at this uncompressed byte limit
+    #[arg(long, value_name = "BYTES")]
+    pub rotate_bytes: Option<std::num::NonZeroU64>,
+
     /// Write separate stdout/stderr gzip files
     #[arg(long)]
     pub split: bool,

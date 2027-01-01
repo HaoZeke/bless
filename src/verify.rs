@@ -106,19 +106,27 @@ pub(crate) fn check(
     }
     let dir = dir.or_else(|| path.parent()).unwrap_or(Path::new("."));
     let mut seen = HashSet::new();
-    let mut streams = Vec::new();
+    let mut streams: [Option<(String, usize)>; 3] = [None, None, None];
     for log in &mut run.receipt.logs {
         let name = local_name(&log.path)?.to_string();
         if !seen.insert(name.clone()) {
             return Err(BlessError::Config("duplicate log filename".into()));
         }
-        streams.push(log.stream);
+        let slot = match log.stream {
+            StreamKind::Combined => 0,
+            StreamKind::Stdout => 1,
+            StreamKind::Stderr => 2,
+        };
+        let (first, count) = streams[slot].get_or_insert_with(|| (name.clone(), 0));
+        *count += 1;
+        if crate::storage_backends::gzip::part_path(Path::new(first), *count) != Path::new(&name) {
+            return Err(BlessError::Config("missing or out-of-order log part".into()));
+        }
         log.path = name;
     }
-    use StreamKind::{Combined, Stderr, Stdout};
     if !matches!(
-        streams.as_slice(),
-        [Combined] | [Stdout, Stderr] | [Stderr, Stdout]
+        streams,
+        [Some(_), None, None] | [None, Some(_), Some(_)]
     ) {
         return Err(BlessError::Config(
             "expected a combined log or a pair of split logs".into(),

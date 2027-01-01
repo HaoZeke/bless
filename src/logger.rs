@@ -44,6 +44,12 @@ impl LoggerHandles {
         .flatten()
     }
 
+    pub fn rotate_at(&self, limit: std::num::NonZeroU64) {
+        for writer in self.writers() {
+            writer.rotate_at(limit);
+        }
+    }
+
     pub fn finish_all(&self) -> Result<(), BlessError> {
         let mut failure = None;
         for writer in self.writers() {
@@ -61,23 +67,14 @@ impl LoggerHandles {
     /// Gzip paths this logger created. Empty for `-o -`.
     pub fn gzip_files(&self) -> Vec<GzipFile> {
         let mut files = Vec::new();
-        if let Some(ref logger) = self.gzip_logger {
-            files.push(GzipFile {
-                path: logger.path().to_path_buf(),
-                stream: None,
-            });
-        }
-        if let Some(ref logger) = self.stdout_gzip {
-            files.push(GzipFile {
-                path: logger.path().to_path_buf(),
-                stream: Some("stdout"),
-            });
-        }
-        if let Some(ref logger) = self.stderr_gzip {
-            files.push(GzipFile {
-                path: logger.path().to_path_buf(),
-                stream: Some("stderr"),
-            });
+        for (logger, stream) in [
+            (self.gzip_logger.as_deref(), None),
+            (self.stdout_gzip.as_deref(), Some("stdout")),
+            (self.stderr_gzip.as_deref(), Some("stderr")),
+        ] {
+            if let Some(writer) = logger {
+                files.extend(writer.paths().map(|path| GzipFile { path, stream }));
+            }
         }
         files
     }
@@ -180,6 +177,7 @@ pub(crate) fn resolve_log_targets(config: &LoggerConfig) -> LogTargets {
 pub(crate) fn check_receipt_target(
     config: &LoggerConfig,
     receipt: &Path,
+    rotates: bool,
 ) -> Result<(), BlessError> {
     use crate::safe_fs::{parent_dir, require_new};
     if config.output.is_none() {
@@ -194,7 +192,11 @@ pub(crate) fn check_receipt_target(
         .ok_or_else(|| BlessError::Config("expected a receipt filename".into()))?;
     let parent = fs::canonicalize(parent_dir(receipt))?;
     let check = |log: &Path| -> Result<(), BlessError> {
-        if log.file_name() == Some(name) && fs::canonicalize(parent_dir(log))? == parent {
+        use crate::storage_backends::gzip::{part_number, part_path};
+        let part = part_number(&name.to_string_lossy());
+        let matches = log.file_name() == Some(name)
+            || (rotates && part > 1 && part_path(log, part).file_name() == Some(name));
+        if matches && fs::canonicalize(parent_dir(log))? == parent {
             return Err(BlessError::Config(
                 "the receipt and each log require distinct paths".into(),
             ));

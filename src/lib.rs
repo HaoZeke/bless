@@ -152,6 +152,19 @@ async fn run_parsed(cli: Cli) -> Result<ExitCode, BlessError> {
 }
 
 async fn run_async(cli: Cli) -> Result<ExitCode, BlessError> {
+    if cli.rotate_bytes.is_some() {
+        if cli.query.is_some() || cli.gzip_output() == Some("-") {
+            return Err(BlessError::Config("--rotate-bytes requires a local capture".into()));
+        }
+        #[cfg(feature = "mongodb")]
+        if cli.use_mongodb {
+            return Err(BlessError::Config("MongoDB stores one log per stream and cannot rotate".into()));
+        }
+        #[cfg(feature = "serve")]
+        if cli.serve.is_some() {
+            return Err(BlessError::Config("--rotate-bytes requires a local capture".into()));
+        }
+    }
     if let Some(ref query) = cli.query {
         #[cfg(feature = "serve")]
         if cli.serve.is_some() || cli.remote.is_some() {
@@ -267,7 +280,7 @@ async fn run_local(
     };
 
     if let Some(path) = cli.receipt.as_deref() {
-        logger::check_receipt_target(&logger_config, path)?;
+        logger::check_receipt_target(&logger_config, path, cli.rotate_bytes.is_some())?;
     }
 
     #[cfg(feature = "serve")]
@@ -279,6 +292,10 @@ async fn run_local(
     };
     #[cfg(not(feature = "serve"))]
     let handles = setup_logger(&logger_config)?;
+
+    if let Some(limit) = cli.rotate_bytes {
+        handles.rotate_at(limit);
+    }
 
     #[cfg(feature = "mongodb")]
     let persist_files = if cli.use_mongodb {
