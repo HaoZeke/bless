@@ -136,7 +136,7 @@ pub(crate) struct Cli {
 
 #[derive(clap::Args, Debug, Clone, PartialEq, Eq)]
 pub(crate) struct ReceiptFiles {
-    /// Binary receipt file. Logs are read beside it or under --dir
+    /// Binary receipt file, or the packed run when verifying with --archive
     pub path: PathBuf,
     /// Require the exact Slurm job ID
     #[arg(long)]
@@ -187,10 +187,13 @@ pub(crate) enum QueryCommand {
         #[arg(short, long, value_name = "FILE")]
         output: PathBuf,
     },
-    /// Check local log sizes and SHA-256 hashes against a binary receipt
+    /// Check log sizes and SHA-256 hashes against a binary receipt
     Verify {
         #[command(flatten)]
         input: ReceiptFiles,
+        /// Read a complete archive from bless pack without extracting any files
+        #[arg(long, conflicts_with = "dir")]
+        archive: bool,
         /// Print a compact JSON summary without the command or host
         #[arg(long)]
         json: bool,
