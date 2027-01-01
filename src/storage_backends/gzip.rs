@@ -78,6 +78,7 @@ struct Capture {
     completed: Vec<(u64, [u8; 32])>,
     failure: Option<io::Error>,
     rotate_bytes: Option<u64>,
+    rotation_failure: Option<io::Error>,
     rendered: u64,
 }
 
@@ -108,12 +109,23 @@ impl Capture {
                 .rotate_bytes
                 .is_some_and(|limit| self.rendered.saturating_add(size) > limit)
         {
-            self.close()?;
-            let next = part_path(path, self.completed.len() + 1);
-            self.active = Some(open_encoder(&next).map_err(|e| {
-                io::Error::new(e.kind(), format!("cannot open {}: {e}", next.display()))
-            })?);
-            self.rendered = 0;
+            // Reserve the next name while the current encoder is still usable.
+            // A collision must not discard this record or the rest of the run.
+            let next = part_path(path, self.completed.len() + 2);
+            match open_encoder(&next) {
+                Ok(encoder) => {
+                    self.close()?;
+                    self.active = Some(encoder);
+                    self.rendered = 0;
+                }
+                Err(err) => {
+                    self.rotate_bytes = None;
+                    self.rotation_failure = Some(io::Error::new(
+                        err.kind(),
+                        format!("cannot open {}: {err}", next.display()),
+                    ));
+                }
+            }
         }
         if let Some(encoder) = &mut self.active {
             self.rendered = self.rendered.saturating_add(size);
@@ -141,6 +153,7 @@ impl GzipLogWrapper {
             completed: Vec::new(),
             failure: None,
             rotate_bytes: None,
+            rotation_failure: None,
             rendered: 0,
         };
         Ok(Self {
@@ -179,7 +192,7 @@ impl GzipLogWrapper {
         let mut state = self.lock_encoder();
         let result = state.close();
         state.record(result);
-        if let Some(err) = &state.failure {
+        if let Some(err) = state.rotation_failure.as_ref().or(state.failure.as_ref()) {
             return Err(io::Error::new(
                 err.kind(),
                 format!("writing {} failed: {err}", self.path.display()),
