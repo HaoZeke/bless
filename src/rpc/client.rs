@@ -60,6 +60,22 @@ impl RemoteLogger {
         Ok(lines)
     }
 
+    fn reserve(&self, size: usize) -> bool {
+        let mut count = self.bytes.load(Ordering::Relaxed);
+        while size <= MAX_QUEUED_BYTES - count {
+            match self.bytes.compare_exchange_weak(
+                count,
+                count + size,
+                Ordering::Relaxed,
+                Ordering::Relaxed,
+            ) {
+                Ok(_) => return true,
+                Err(current) => count = current,
+            }
+        }
+        false
+    }
+
     fn check_capacity(&self) -> Result<(), BlessError> {
         if self.lost.load(Ordering::Relaxed) {
             return Err(BlessError::Rpc(
@@ -81,13 +97,7 @@ impl Log for RemoteLogger {
         }
         let message = record.args().to_string();
         let size = message.len();
-        if self
-            .bytes
-            .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |count| {
-                count.checked_add(size).filter(|n| *n <= MAX_QUEUED_BYTES)
-            })
-            .is_err()
-        {
+        if !self.reserve(size) {
             self.lost.store(true, Ordering::Relaxed);
             return;
         }
