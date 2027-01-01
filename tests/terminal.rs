@@ -4,7 +4,7 @@
 
 use serde_json::Value;
 use std::fs::{self, File};
-use std::io::{self, Write};
+use std::io::{self, Read, Write};
 use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
 use std::os::unix::process::{CommandExt, ExitStatusExt};
 use std::process::{Child, Command, ExitStatus, Stdio};
@@ -28,6 +28,7 @@ impl Session {
             let none = ptr::null_mut();
             let rc = libc::openpty(&mut near, &mut far, none, ptr::null_mut(), ptr::null_mut());
             assert_eq!(rc, 0, "{}", io::Error::last_os_error());
+            libc::fcntl(near, libc::F_SETFL, libc::O_NONBLOCK);
             (File::from_raw_fd(near), OwnedFd::from_raw_fd(far))
         };
         Self::start(script, Some((keyboard, terminal)))
@@ -85,9 +86,18 @@ impl Session {
         self.keyboard = None;
     }
 
+    /// Take what the terminal shows, as a terminal program does. macOS ends the
+    /// first process of a session only after that.
+    fn read_screen(&mut self) {
+        if let Some(screen) = &mut self.keyboard {
+            while matches!(screen.read(&mut [0; 1024]), Ok(1..)) {}
+        }
+    }
+
     fn poll<T>(&mut self, mut ready: impl FnMut(&mut Self) -> Option<T>) -> T {
         let end = Instant::now() + Duration::from_secs(20);
         loop {
+            self.read_screen();
             if let Some(value) = ready(self) {
                 return value;
             }
@@ -140,16 +150,18 @@ fn a_command_and_the_one_after_it_read_what_is_typed() {
 
 #[test]
 fn a_command_in_the_background_reads_after_fg() {
-    // bash hands the terminal to a job through its standard error.
+    // The bash of macOS notices a stopped job only when it is interactive, and
+    // hands the terminal over through its standard error. A read that was
+    // stopped fails there, and the one of a shell tries again.
     let mut s = Session::at_terminal(
-        r#"exec 2>/dev/tty; set -m
-           "$BLESS" -- head -n1 &
-           sleep 0.5
-           fg"#,
+        r#"exec bash --norc -i -c '
+             "$BLESS" -- sh -c "read -r line; echo got \$line" &
+             sleep 0.5
+             fg' 2>/dev/tty"#,
     );
     s.type_in("typed\n");
     assert!(s.wait().success(), "{}", s.text("out"));
-    assert!(s.text("out").contains("typed"));
+    assert!(s.text("out").contains("got typed"), "{}", s.text("out"));
 }
 
 #[test]
@@ -208,32 +220,77 @@ fn a_run_outlasts_its_terminal() {
     assert_eq!(s.receipt("run.bin")["exit_code"], 0);
 }
 
+/// How to start a script.
+type Start = fn(&str) -> Session;
+
+/// Where a run is, and a signal with which a process stops it there. macOS does
+/// not tell a SIGINT to a run in the foreground from a Ctrl-C.
+fn stops() -> impl Iterator<Item = (Start, i32)> {
+    let stops: [(Start, i32); 4] = [
+        (Session::without_terminal, libc::SIGINT),
+        (Session::without_terminal, libc::SIGTERM),
+        (Session::at_terminal, libc::SIGTERM),
+        (Session::at_terminal, libc::SIGINT),
+    ];
+    let known = if cfg!(target_os = "linux") { 4 } else { 3 };
+    stops.into_iter().take(known)
+}
+
 #[test]
 fn a_command_has_time_to_end_after_a_signal_from_a_process() {
-    for start in [Session::at_terminal, Session::without_terminal] {
-        for sig in [libc::SIGINT, libc::SIGTERM] {
-            let mut s = start(
-                r#"exec "$BLESS" --receipt run.bin -- bash -c '
-                     trap "trap : INT TERM; sleep 0.6; sleep 0.6; >cleaned; exit 7" INT TERM
-                     >ready
-                     while :; do sleep 0.05; done'"#,
-            );
-            s.until_ready();
-            send(s.child.id(), sig);
-            assert_eq!(s.wait().code(), Some(7), "{}", s.text("out"));
-            assert!(s.has("cleaned"));
-            let receipt = s.receipt("run.bin");
-            assert_eq!(receipt["exit_code"], 7);
-            assert_eq!(receipt["signaled_by_bless"], true);
-            // Where bless leads the group it gets its own signal as well.
-            assert_eq!(
-                s.text("out").matches("Received").count(),
-                1,
-                "{}",
-                s.text("out")
-            );
-        }
+    for (start, sig) in stops() {
+        let mut s = start(
+            r#"exec "$BLESS" --receipt run.bin -- bash -c '
+                 trap "trap : INT TERM; sleep 0.6; sleep 0.6; >cleaned; exit 7" INT TERM
+                 >ready
+                 while :; do sleep 0.05; done'"#,
+        );
+        s.until_ready();
+        send(s.child.id(), sig);
+        assert_eq!(s.wait().code(), Some(7), "{}", s.text("out"));
+        assert!(s.has("cleaned"));
+        let receipt = s.receipt("run.bin");
+        assert_eq!(receipt["exit_code"], 7);
+        assert_eq!(receipt["signaled_by_bless"], true);
+        // Where bless leads the group it gets its own signal as well.
+        let shown = s.text("out");
+        assert_eq!(shown.matches("Received").count(), 1, "{shown}");
     }
+}
+
+#[test]
+fn an_interrupt_from_a_process_reaches_a_run_in_the_background() {
+    let mut s = Session::at_terminal(
+        r#"set -m
+           "$BLESS" --receipt run.bin -- sh -c '
+             while [ ! -s pid ]; do sleep 0.01; done
+             >ready; exec sleep 60' &
+           echo $! >pid
+           wait"#,
+    );
+    s.until_ready();
+    send(s.text("pid").trim().parse().unwrap(), libc::SIGINT);
+    assert!(s.wait().success(), "{}", s.text("out"));
+    let receipt = s.receipt("run.bin");
+    assert_eq!(receipt["signal"], libc::SIGINT);
+    assert_eq!(receipt["signaled_by_bless"], true);
+}
+
+#[test]
+fn an_interrupt_from_a_process_reaches_a_run_in_the_foreground_on_linux() {
+    let mut s = Session::at_terminal(
+        r#"exec "$BLESS" -- bash -c '
+             trap ">interrupted" INT
+             trap "exit 9" TERM
+             >ready
+             while :; do sleep 0.05; done'"#,
+    );
+    s.until_ready();
+    send(s.child.id(), libc::SIGINT);
+    s.poll(|s| s.text("out").contains("Received SIGINT").then_some(()));
+    send(s.child.id(), libc::SIGTERM);
+    assert_eq!(s.wait().code(), Some(9), "{}", s.text("out"));
+    assert_eq!(s.has("interrupted"), cfg!(target_os = "linux"));
 }
 
 #[test]
@@ -280,20 +337,19 @@ const TREE: &str = r#"exec "$BLESS" --receipt run.bin -- sh -c '>ready; sleep 60
 
 #[test]
 fn a_signal_to_bless_reaches_what_the_command_started() {
-    for start in [Session::at_terminal, Session::without_terminal] {
+    for (start, sig) in stops() {
         let mut s = start(TREE);
         s.until_ready();
-        send(s.child.id(), libc::SIGTERM);
-        assert_eq!(s.wait().code(), Some(143), "{}", s.text("out"));
+        send(s.child.id(), sig);
+        let ended = s.wait();
+        if sig == libc::SIGINT {
+            assert_eq!(ended.signal(), Some(sig), "{}", s.text("out"));
+        } else {
+            assert_eq!(ended.code(), Some(128 + sig), "{}", s.text("out"));
+        }
         let receipt = s.receipt("run.bin");
-        assert_eq!(receipt["signal"], libc::SIGTERM);
+        assert_eq!(receipt["signal"], sig);
         assert_eq!(receipt["signaled_by_bless"], true);
-
-        let mut s = start(TREE);
-        s.until_ready();
-        send(s.child.id(), libc::SIGINT);
-        assert_eq!(s.wait().signal(), Some(libc::SIGINT));
-        assert_eq!(s.receipt("run.bin")["signaled_by_bless"], true);
     }
 }
 

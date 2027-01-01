@@ -419,6 +419,9 @@ receipt. Slurm ends every process of a step when the terminal of
 =srun --pty= closes. Use =sbatch= for a run that has to outlast it.
 
 =bless= forwards a =SIGTERM= or =SIGINT= that another process sends to it.
+macOS does not tell such a =SIGINT= from Ctrl-C when the run is in the
+foreground of a terminal, and there it stays with =bless=. Use =SIGTERM= to
+stop such a run from another process.
 
 | Where =bless= runs          | What gets the signal                            |
 |-----------------------------+-------------------------------------------------|
