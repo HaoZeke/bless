@@ -61,7 +61,7 @@ struct RunReceipt {
   # Peak resident set size of reaped child processes in KiB (Unix getrusage).
   hasMaxRssKib @12 :Bool;
   maxRssKib @13 :UInt64;
-  # True when bless forwarded SIGINT or SIGTERM to the child process group.
+  # True when bless forwarded SIGINT or SIGTERM to the command.
   signaledByBless @14 :Bool;
   # Present when at least one SLURM_* environment variable was set.
   slurm @15 :SlurmMeta;
