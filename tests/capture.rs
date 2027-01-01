@@ -464,7 +464,16 @@ fn an_array_task_step_and_run_must_match_the_same_receipt() {
     let tmp = tempfile::tempdir().unwrap();
     let dir = tmp.path();
     let out = bless(dir)
-        .args(["--receipt", "run.bin", "--label", "sample", "-o", "run.gz", "--", "true"])
+        .args([
+            "--receipt",
+            "run.bin",
+            "--label",
+            "sample",
+            "-o",
+            "run.gz",
+            "--",
+            "true",
+        ])
         .env("SLURM_JOB_ID", "451")
         .env("SLURM_ARRAY_JOB_ID", "450")
         .env("SLURM_ARRAY_TASK_ID", "3")
@@ -473,7 +482,16 @@ fn an_array_task_step_and_run_must_match_the_same_receipt() {
         .output()
         .unwrap();
     success(&out);
-    let pins = ["--job-id", "451", "--array-job-id", "450", "--array-task-id", "3", "--step-id", "batch"];
+    let pins = [
+        "--job-id",
+        "451",
+        "--array-job-id",
+        "450",
+        "--array-task-id",
+        "3",
+        "--step-id",
+        "batch",
+    ];
     let out = verify(dir, &pins);
     success(&out);
     let summary: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
@@ -486,8 +504,16 @@ fn an_array_task_step_and_run_must_match_the_same_receipt() {
     assert!(summary["started_at"].is_string());
     assert!(summary["finished_at"].is_string());
     assert!(!String::from_utf8_lossy(&out.stdout).contains("private-nodes"));
-    success(&verify(dir, &["--run-uuid", summary["run_uuid"].as_str().unwrap()]));
-    for flag in ["--array-job-id", "--array-task-id", "--step-id", "--run-uuid"] {
+    success(&verify(
+        dir,
+        &["--run-uuid", summary["run_uuid"].as_str().unwrap()],
+    ));
+    for flag in [
+        "--array-job-id",
+        "--array-task-id",
+        "--step-id",
+        "--run-uuid",
+    ] {
         reject(&verify(dir, &[flag, "other"]));
     }
 }
@@ -497,10 +523,23 @@ fn working_directory_and_log_directory_are_independent() {
     let tmp = tempfile::tempdir().unwrap();
     let dir = tmp.path();
     fs::create_dir(dir.join("worker")).unwrap();
-    fs::write(dir.join("settings.json"), r#"{"cwd":"worker","dir":"logs","label":"sample"}"#).unwrap();
+    fs::write(
+        dir.join("settings.json"),
+        r#"{"cwd":"worker","dir":"logs","label":"sample"}"#,
+    )
+    .unwrap();
     let out = bless(dir)
-        .args(["--config", "settings.json", "--receipt", "run.bin", "--", "touch", "ran"])
-        .output().unwrap();
+        .args([
+            "--config",
+            "settings.json",
+            "--receipt",
+            "run.bin",
+            "--",
+            "touch",
+            "ran",
+        ])
+        .output()
+        .unwrap();
     success(&out);
     assert!(dir.join("worker/ran").exists());
     assert!(!dir.join("ran").exists());

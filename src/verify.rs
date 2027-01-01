@@ -22,7 +22,12 @@ struct Inventory {
 
 impl Inventory {
     fn slurm(&self, field: fn(&receipt::SlurmMeta) -> &String) -> Option<&str> {
-        self.receipt.slurm.as_ref().map(field).map(String::as_str).filter(|v| !v.is_empty())
+        self.receipt
+            .slurm
+            .as_ref()
+            .map(field)
+            .map(String::as_str)
+            .filter(|v| !v.is_empty())
     }
 
     fn print(&self, json: bool) {
@@ -108,11 +113,31 @@ fn load(input: &ReceiptFiles) -> Result<Inventory, BlessError> {
         digest,
     };
     let pins = [
-        ("run UUID", input.run_uuid.as_deref(), Some(run.receipt.run_uuid.as_str())),
-        ("Slurm job ID", input.job_id.as_deref(), run.slurm(|s| &s.job_id)),
-        ("array job ID", input.array_job_id.as_deref(), run.slurm(|s| &s.array_job_id)),
-        ("array task ID", input.array_task_id.as_deref(), run.slurm(|s| &s.array_task_id)),
-        ("step ID", input.step_id.as_deref(), run.slurm(|s| &s.step_id)),
+        (
+            "run UUID",
+            input.run_uuid.as_deref(),
+            Some(run.receipt.run_uuid.as_str()),
+        ),
+        (
+            "Slurm job ID",
+            input.job_id.as_deref(),
+            run.slurm(|s| &s.job_id),
+        ),
+        (
+            "array job ID",
+            input.array_job_id.as_deref(),
+            run.slurm(|s| &s.array_job_id),
+        ),
+        (
+            "array task ID",
+            input.array_task_id.as_deref(),
+            run.slurm(|s| &s.array_task_id),
+        ),
+        (
+            "step ID",
+            input.step_id.as_deref(),
+            run.slurm(|s| &s.step_id),
+        ),
     ];
     for (name, pin, actual) in pins {
         if actual.is_some_and(|id| id.chars().any(char::is_control)) {

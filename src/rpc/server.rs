@@ -18,7 +18,9 @@ fn text(r: Result<&str, std::str::Utf8Error>) -> Result<String, capnp::Error> {
 }
 
 fn lock<T>(value: &Mutex<T>) -> Result<std::sync::MutexGuard<'_, T>, capnp::Error> {
-    value.lock().map_err(|_| capnp::Error::failed("session state is unavailable".into()))
+    value
+        .lock()
+        .map_err(|_| capnp::Error::failed("session state is unavailable".into()))
 }
 
 fn storage_error(err: io::Error) -> capnp::Error {
@@ -139,7 +141,8 @@ impl bless_server::Server for BlessServerImpl {
         let command = text(meta.get_command()?.to_str())?;
 
         let mut sessions = lock(&self.sessions)?;
-        if sessions.contains_key(&uuid) || lock(&self.completed)?.iter().any(|row| row.uuid == uuid) {
+        if sessions.contains_key(&uuid) || lock(&self.completed)?.iter().any(|row| row.uuid == uuid)
+        {
             return Err(capnp::Error::failed("duplicate session ID".into()));
         }
         let file = create_session_log(&self.data_dir, &label, &uuid)?;
@@ -176,7 +179,9 @@ impl bless_server::Server for BlessServerImpl {
         let limit = params.get()?.get_limit() as usize;
         let sessions = lock(&self.sessions)?;
         let completed = lock(&self.completed)?;
-        let live: Vec<_> = sessions.values().take(limit)
+        let live: Vec<_> = sessions
+            .values()
+            .take(limit)
             .map(|session| lock(session).map(|state| state.live_summary()))
             .collect::<Result<_, _>>()?;
         let summaries = collect_session_summaries(live, completed.iter().cloned(), limit);
@@ -253,8 +258,12 @@ impl log_sink::Server for LogSinkImpl {
         writeln!(
             encoder,
             "[session-end] exit_code={exit_code} duration={duration} lines={line_count}"
-        ).map_err(storage_error)?;
-        encoder.finish().and_then(|file| file.sync_all()).map_err(storage_error)?;
+        )
+        .map_err(storage_error)?;
+        encoder
+            .finish()
+            .and_then(|file| file.sync_all())
+            .map_err(storage_error)?;
 
         let summary = SessionSummaryData {
             uuid: state.uuid.clone(),

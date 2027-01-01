@@ -45,11 +45,15 @@ pub(crate) fn open_append_nofollow(path: &Path) -> io::Result<File> {
     #[cfg(unix)]
     {
         use std::os::unix::fs::OpenOptionsExt;
-        opts.mode(0o600).custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK);
+        opts.mode(0o600)
+            .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK);
     }
     let file = opts.open(path)?;
     if !file.metadata()?.is_file() {
-        return Err(io::Error::new(io::ErrorKind::InvalidInput, "expected a regular index file"));
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "expected a regular index file",
+        ));
     }
     Ok(file)
 }

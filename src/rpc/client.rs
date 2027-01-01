@@ -37,15 +37,23 @@ pub struct RemoteLogger {
 impl RemoteLogger {
     pub fn new() -> (Self, std_mpsc::Receiver<PendingLine>) {
         let (sender, rx) = std_mpsc::sync_channel(MAX_QUEUED_LINES);
-        (Self {
-            sender,
-            bytes: Arc::new(AtomicUsize::new(0)),
-            lost: Arc::new(AtomicBool::new(false)),
-        }, rx)
+        (
+            Self {
+                sender,
+                bytes: Arc::new(AtomicUsize::new(0)),
+                lost: Arc::new(AtomicBool::new(false)),
+            },
+            rx,
+        )
     }
 
-    fn drain(&self, rx: &Mutex<std_mpsc::Receiver<PendingLine>>) -> Result<Vec<PendingLine>, BlessError> {
-        let rx = rx.lock().map_err(|_| BlessError::Rpc("remote log receiver is unavailable".into()))?;
+    fn drain(
+        &self,
+        rx: &Mutex<std_mpsc::Receiver<PendingLine>>,
+    ) -> Result<Vec<PendingLine>, BlessError> {
+        let rx = rx
+            .lock()
+            .map_err(|_| BlessError::Rpc("remote log receiver is unavailable".into()))?;
         let lines: Vec<_> = rx.try_iter().take(MAX_QUEUED_LINES).collect();
         let size = lines.iter().map(|line| line.message.len()).sum::<usize>();
         self.bytes.fetch_sub(size, Ordering::Relaxed);
@@ -54,7 +62,9 @@ impl RemoteLogger {
 
     fn check_capacity(&self) -> Result<(), BlessError> {
         if self.lost.load(Ordering::Relaxed) {
-            return Err(BlessError::Rpc("remote capture incomplete, log queue full or closed".into()));
+            return Err(BlessError::Rpc(
+                "remote capture incomplete, log queue full or closed".into(),
+            ));
         }
         Ok(())
     }
@@ -71,9 +81,13 @@ impl Log for RemoteLogger {
         }
         let message = record.args().to_string();
         let size = message.len();
-        if self.bytes.fetch_update(Ordering::Relaxed, Ordering::Relaxed, |count| {
-            count.checked_add(size).filter(|n| *n <= MAX_QUEUED_BYTES)
-        }).is_err() {
+        if self
+            .bytes
+            .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |count| {
+                count.checked_add(size).filter(|n| *n <= MAX_QUEUED_BYTES)
+            })
+            .is_err()
+        {
             self.lost.store(true, Ordering::Relaxed);
             return;
         }
@@ -81,7 +95,15 @@ impl Log for RemoteLogger {
             .duration_since(UNIX_EPOCH)
             .map(|d| d.as_secs_f64())
             .unwrap_or(0.0);
-        if self.sender.try_send(PendingLine {timestamp, level: record.level(), message}).is_err() {
+        if self
+            .sender
+            .try_send(PendingLine {
+                timestamp,
+                level: record.level(),
+                message,
+            })
+            .is_err()
+        {
             self.bytes.fetch_sub(size, Ordering::Relaxed);
             self.lost.store(true, Ordering::Relaxed);
         }
@@ -238,9 +260,16 @@ impl RemoteSession {
             let lines = self.logger.drain(&self.rx)?;
             send_lines(&self.sink, &lines).await.map_err(rpc_err)?;
             self.logger.check_capacity()
-        }.await;
-        let status = if write.is_err() && exit_code == 0 { 1 } else { exit_code };
-        let close = close_session(&self.sink, status, duration).await.map_err(rpc_err);
+        }
+        .await;
+        let status = if write.is_err() && exit_code == 0 {
+            1
+        } else {
+            exit_code
+        };
+        let close = close_session(&self.sink, status, duration)
+            .await
+            .map_err(rpc_err);
         self.closed = true;
         write.and(close)
     }
@@ -430,7 +459,12 @@ mod tests {
             let (logger, rx) = RemoteLogger::new();
             let line = "x".repeat(size);
             let record = |s: &str| {
-                logger.log(&Record::builder().args(format_args!("{s}")).level(Level::Info).build());
+                logger.log(
+                    &Record::builder()
+                        .args(format_args!("{s}"))
+                        .level(Level::Info)
+                        .build(),
+                );
             };
             for _ in 0..count {
                 record(&line);
@@ -487,13 +521,20 @@ mod tests {
         tokio::task::LocalSet::new()
             .run_until(async {
                 let dir = tempfile::tempdir().unwrap();
-                let service = crate::rpc::server::BlessServerImpl::new(dir.path().to_path_buf()).unwrap();
+                let service =
+                    crate::rpc::server::BlessServerImpl::new(dir.path().to_path_buf()).unwrap();
                 let server: bless_server::Client = capnp_rpc::new_client(service);
                 let sink = local_session(&server, "first").await.unwrap();
                 assert!(local_session(&server, "second").await.is_err());
                 assert!(!dir.path().join("second_same-id.log.gz").exists());
-                let line = PendingLine { timestamp: 1.0, level: Level::Info, message: "payload".into() };
-                send_lines(&sink, std::slice::from_ref(&line)).await.unwrap();
+                let line = PendingLine {
+                    timestamp: 1.0,
+                    level: Level::Info,
+                    message: "payload".into(),
+                };
+                send_lines(&sink, std::slice::from_ref(&line))
+                    .await
+                    .unwrap();
                 close_session(&sink, 0, "1s").await.unwrap();
                 assert!(close_session(&sink, 0, "2s").await.is_err());
                 assert!(send_lines(&sink, &[line]).await.is_err());
