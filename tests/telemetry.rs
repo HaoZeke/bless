@@ -30,7 +30,13 @@ fn export_one_private_run_as_one_otlp_request() {
         let tmp = tempfile::tempdir().unwrap();
         let dir = tmp.path();
         let captured = bless(dir)
-            .args(["--label", "private-label", "--receipt", "receipt.bin", "--split"])
+            .args([
+                "--label",
+                "private-label",
+                "--receipt",
+                "receipt.bin",
+                "--split",
+            ])
             .args(["--export-run-uuid", "--", "sh", "-c"])
             .arg(format!(
                 "printf %s \"$BLESS_RUN_UUID\" > actual; echo private-line; exit {status}"
@@ -48,14 +54,23 @@ fn export_one_private_run_as_one_otlp_request() {
         uuid::Uuid::parse_str(&id).unwrap();
         let pin = hex::encode(Sha256::digest(fs::read(dir.join("receipt.bin")).unwrap()));
         let args = [
-            "verify", "receipt.bin", "--job-id", "44", "--run-uuid", &id,
-            "--receipt-sha256", &pin, "--otlp",
+            "verify",
+            "receipt.bin",
+            "--job-id",
+            "44",
+            "--run-uuid",
+            &id,
+            "--receipt-sha256",
+            &pin,
+            "--otlp",
         ];
         let out = bless(dir).args(args).output().unwrap();
         assert!(out.status.success(), "{:?}", out.stderr);
         let text = String::from_utf8(out.stdout).unwrap();
         assert_eq!(text.lines().count(), 1);
-        for private in ["private-", ".log.gz", "actual", "SLURM_", "hostname", "command"] {
+        for private in [
+            "private-", ".log.gz", "actual", "SLURM_", "hostname", "command",
+        ] {
             assert!(!text.contains(private));
         }
         let body: Value = serde_json::from_str(&text).unwrap();
@@ -70,11 +85,24 @@ fn export_one_private_run_as_one_otlp_request() {
         assert_eq!(event["severityNumber"], level);
         assert_eq!(event["severityText"], severity);
         assert!(event.get("traceId").is_none() && event.get("spanId").is_none());
-        assert!(event["timeUnixNano"].as_str().unwrap().parse::<u64>().unwrap() > 0);
+        assert!(
+            event["timeUnixNano"]
+                .as_str()
+                .unwrap()
+                .parse::<u64>()
+                .unwrap()
+                > 0
+        );
         assert_eq!(field(event, "bless.run.id")["stringValue"], id);
         assert_eq!(field(event, "bless.receipt.sha256")["stringValue"], pin);
-        assert_eq!(field(event, "log.record.uid")["stringValue"], format!("bless.run.finished:{pin}"));
-        assert_eq!(field(event, "process.exit.code")["intValue"], status.to_string());
+        assert_eq!(
+            field(event, "log.record.uid")["stringValue"],
+            format!("bless.run.finished:{pin}")
+        );
+        assert_eq!(
+            field(event, "process.exit.code")["intValue"],
+            status.to_string()
+        );
         assert_eq!(field(event, "bless.log.count")["intValue"], "2");
         for (key, value) in [
             ("bless.slurm.job.id", "44"),
@@ -84,7 +112,10 @@ fn export_one_private_run_as_one_otlp_request() {
         ] {
             assert_eq!(field(event, key)["stringValue"], value);
         }
-        assert_eq!(bless(dir).args(args).output().unwrap().stdout, text.as_bytes());
+        assert_eq!(
+            bless(dir).args(args).output().unwrap().stdout,
+            text.as_bytes()
+        );
         for extra in ["--json", "--otlp"] {
             let refusal = bless(dir).args(args).arg(extra).output().unwrap();
             assert!(!refusal.status.success() && refusal.stdout.is_empty());
@@ -130,5 +161,8 @@ fn exporting_an_attempt_id_is_explicit_and_conflicting_settings_stop_before_spaw
         .output()
         .unwrap();
     assert!(result.status.success());
-    assert_eq!(serde_json::from_slice::<Value>(&result.stdout).unwrap()["run_uuid"], uuid);
+    assert_eq!(
+        serde_json::from_slice::<Value>(&result.stdout).unwrap()["run_uuid"],
+        uuid
+    );
 }
