@@ -418,6 +418,68 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_periodic_write_error_survives_until_close() {
+        tokio::task::LocalSet::new()
+            .run_until(async {
+                let closed = Arc::new(AtomicBool::new(false));
+                let exit_code = Arc::new(AtomicI32::new(i32::MIN));
+                let addr = spawn_fail_write_server(FailWriteServer {
+                    closed: Arc::clone(&closed),
+                    exit_code: Arc::clone(&exit_code),
+                })
+                .await;
+                let mut session = RemoteSession::connect(&addr, "lab", "periodic", "true", "")
+                    .await
+                    .unwrap();
+                enqueue_line(&session, "periodic line");
+                tokio::time::sleep(Duration::from_millis(220)).await;
+                session.stop_flusher().await;
+                assert!(session.rx.lock().unwrap().try_recv().is_err());
+                let error = session.finish(0, "1s").await.unwrap_err();
+                assert!(error.to_string().contains("write_batch failed"));
+                assert!(closed.load(Ordering::SeqCst));
+                assert_ne!(exit_code.load(Ordering::SeqCst), 0);
+            })
+            .await;
+    }
+
+    async fn local_session(
+        server: &bless_server::Client,
+        label: &str,
+    ) -> Result<log_sink::Client, capnp::Error> {
+        let mut request = server.open_session_request();
+        let mut meta = request.get().init_meta();
+        meta.set_uuid("same-id");
+        meta.set_label(label);
+        meta.set_command("true");
+        request.send().promise.await?.get()?.get_sink()
+    }
+
+    #[tokio::test]
+    async fn a_session_is_unique_and_closes_only_once() {
+        tokio::task::LocalSet::new()
+            .run_until(async {
+                let dir = tempfile::tempdir().unwrap();
+                let service = crate::rpc::server::BlessServerImpl::new(dir.path().to_path_buf()).unwrap();
+                let server: bless_server::Client = capnp_rpc::new_client(service);
+                let sink = local_session(&server, "first").await.unwrap();
+                assert!(local_session(&server, "second").await.is_err());
+                assert!(!dir.path().join("second_same-id.log.gz").exists());
+                let line = PendingLine { timestamp: 1.0, level: Level::Info, message: "payload".into() };
+                send_lines(&sink, std::slice::from_ref(&line)).await.unwrap();
+                close_session(&sink, 0, "1s").await.unwrap();
+                assert!(close_session(&sink, 0, "2s").await.is_err());
+                assert!(send_lines(&sink, &[line]).await.is_err());
+                assert!(local_session(&server, "third").await.is_err());
+                let index = std::fs::read_to_string(dir.path().join("index.json")).unwrap();
+                assert_eq!(index.lines().count(), 1);
+                let row: serde_json::Value = serde_json::from_str(&index).unwrap();
+                assert_eq!(row["line_count"], 1);
+            })
+            .await;
+    }
+
+    #[tokio::test]
     async fn drop_attempts_close_when_finish_is_skipped() {
         tokio::task::LocalSet::new()
             .run_until(async {
