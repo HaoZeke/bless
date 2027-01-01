@@ -17,7 +17,7 @@
 File ID: =@0xc44a417484848b35;= (=receiptSchemaVersion = 1=).
 
 Every reader enforces a 64 KiB frame ceiling, explicit Cap'n Proto
-traversal (=4096= words) and nesting (=8=) limits, zero trailing bytes,
+traversal (=8192= words) and nesting (=8=) limits, zero trailing bytes,
 non-unset =StreamKind=, 32-byte FIPS 180-4 SHA-256 digests, and zero
 binary-to-JSON fallback.
 

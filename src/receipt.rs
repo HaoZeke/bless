@@ -24,8 +24,9 @@ pub const RECEIPT_SCHEMA_VERSION: u32 = bless_receipt_capnp::RECEIPT_SCHEMA_VERS
 /// Hard upper bound on a single serialized `RunReceipt` frame (64 KiB).
 pub const MAX_RECEIPT_BYTES: usize = 64 * 1024;
 
-/// Tight Cap'n Proto traversal budget in 64-bit words for `RunReceipt`.
-pub const RECEIPT_TRAVERSAL_LIMIT_WORDS: usize = 4096;
+/// Cap'n Proto traversal budget in 64-bit words for `RunReceipt`. The library
+/// refuses a larger frame unread, so this covers every frame within the bound.
+pub const RECEIPT_TRAVERSAL_LIMIT_WORDS: usize = MAX_RECEIPT_BYTES / 8;
 
 /// Tight Cap'n Proto pointer nesting depth for `RunReceipt`.
 pub const RECEIPT_NESTING_LIMIT: i32 = 8;
@@ -950,6 +951,23 @@ mod tests {
         capnp::serialize::write_message(&mut buf, &msg).unwrap();
         let err = decode_receipt(&buf).unwrap_err();
         assert!(err.to_string().contains("32 bytes"), "{err}");
+    }
+
+    #[test]
+    fn the_largest_frame_is_readable() {
+        let mut receipt = sample_receipt();
+        receipt.args.push("x".repeat(MAX_RECEIPT_BYTES));
+        let bytes = loop {
+            match encode_receipt(&receipt) {
+                Ok(bytes) => break bytes,
+                Err(_) => {
+                    let arg = receipt.args.last_mut().unwrap();
+                    arg.truncate(arg.len() - 8);
+                }
+            }
+        };
+        assert!(bytes.len() > MAX_RECEIPT_BYTES - 16, "{}", bytes.len());
+        assert_eq!(decode_receipt(&bytes).unwrap(), receipt);
     }
 
     #[test]
