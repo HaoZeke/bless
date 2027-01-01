@@ -44,6 +44,12 @@ pub(crate) async fn run(query: &QueryCommand, cli: &Cli) -> Result<(), BlessErro
         license,
     } = query
     {
+        // clap does not see a conflict with an option before the command.
+        if cli.dir.is_some() && (*archive || *ro_crate) {
+            return Err(BlessError::Config(
+                "--dir does not go with --archive or --ro-crate".into(),
+            ));
+        }
         let view = if *json {
             View::Json
         } else if *otlp {
