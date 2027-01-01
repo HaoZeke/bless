@@ -2,6 +2,8 @@ use std::path::PathBuf;
 
 use clap::{Parser, Subcommand, ValueEnum};
 
+use crate::annotations::Inputs;
+
 #[derive(Debug, Clone, ValueEnum, Default, serde::Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub(crate) enum OutputFormat {
@@ -37,6 +39,9 @@ pub(crate) struct Cli {
     /// Write a typed Cap'n Proto RunReceipt (*.capnp.bin) after the command exits
     #[arg(long, value_name = "PATH")]
     pub receipt: Option<PathBuf>,
+
+    #[command(flatten)]
+    pub annotations: Inputs,
 
     /// Pass this run's UUID to the child as BLESS_RUN_UUID
     #[arg(long)]
@@ -208,6 +213,9 @@ pub(crate) enum QueryCommand {
         /// Render decoded receipt fields as JSON (inspection view only)
         #[arg(long)]
         json: bool,
+        /// Print only the private operator notes as a JSON object
+        #[arg(long, conflicts_with = "json")]
+        annotations: bool,
     },
 }
 
@@ -303,6 +311,7 @@ mod tests {
             Some(QueryCommand::Receipt {
                 path: PathBuf::from("step.capnp.bin"),
                 json: false,
+                annotations: false,
             })
         );
         let cli = Cli::try_parse_from(["bless", "receipt", "step.capnp.bin", "--json"]).unwrap();
@@ -311,6 +320,7 @@ mod tests {
             Some(QueryCommand::Receipt {
                 path: PathBuf::from("step.capnp.bin"),
                 json: true,
+                annotations: false,
             })
         );
     }

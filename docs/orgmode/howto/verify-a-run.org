@@ -29,6 +29,21 @@ details. Protect it and any archive you make from it. Use =--scrub-env=
 to remove a variable from the child or =--redact-env= to mask its exact
 single-line UTF-8 value in captured text. Avoid passing private data as arguments.
 
+* Keep the reason for a run
+
+A receipt can hold notes that the log and the event leave out. The shell
+computes the revision before =bless= starts.
+
+#+begin_src bash
+run=$(mktemp -d)
+bless --dir "$run" --receipt "$run/run.bin" \
+  --meta "revision=$(git rev-parse HEAD)" --meta case=baseline -- ./solver
+bless receipt "$run/run.bin" --annotations
+#+end_src
+
+Add =--interactive= to type notes at the terminal. A note is a claim by the
+person who started the run. Use the digest and the job ID to identify the run.
+
 * Check the identity of a batch job
 
 A scheduler or an independent service can keep the job ID and the digest

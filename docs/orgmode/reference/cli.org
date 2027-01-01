@@ -9,7 +9,7 @@ bless --serve ADDR
 bless [--dir DIR] ls
 bless [--dir DIR] show <id>
 bless [--dir DIR] fetch <id> [-o PATH]
-bless receipt <PATH> [--json]
+bless receipt <PATH> [--json | --annotations]
 bless [--dir DIR] verify <PATH> [--json | --otlp] [CHECKS]
 bless verify --archive <FILE> [--json | --otlp] [CHECKS]
 bless [--dir DIR] pack <PATH> -o <FILE> [CHECKS]
@@ -93,6 +93,41 @@ Choose a new name in an existing directory, separate from all log files.
 On Unix, new receipts and gzip files grant access only to the owner.
 The receipt can include arguments and paths. Keep it in a directory you
 control.
+
+** =--meta <KEY=VALUE>=
+
+Keep a literal note in the receipt. Repeat the option for more notes. It
+needs a command and =--receipt=. The first equals sign ends the key. The
+values of =--redact-env= variables are masked in a note and refused in a key.
+
+| Part    | Limit                                                          |
+|---------+----------------------------------------------------------------|
+| Key     | Up to 64 letters, digits, =_=, =-= or =.=, with a letter first |
+| Value   | One line of 1 to 1024 bytes                                    |
+| Receipt | 32 notes with distinct keys, 8192 bytes in total               |
+
+A note outside these limits stops =bless= before the command starts. The
+error gives the position of the note and leaves out its text.
+
+Only =receipt --annotations= prints the notes. They stay out of the log
+files, the other views of a receipt, MongoDB and the serve protocol. Other
+users of a machine can read a command line while it runs, so keep
+passwords out of =--meta=.
+
+** =-i, --interactive=
+
+Ask for notes on the controlling terminal before the command starts. The
+limits of =--meta= apply, and both options can supply notes for one run. A
+refused line is asked again. A blank line starts the command, and the end
+of input cancels it.
+
+The command keeps its own standard input. =bless= never runs typed text.
+Use =--meta "revision=$(git rev-parse HEAD)"= when the shell should compute
+a value.
+
+Give a command that reads input a file or a pipe. At a terminal the command
+runs in the background, so its first read from the terminal stops it and
+=bless= keeps waiting. This holds with and without =--interactive=.
 
 ** =--scrub-env <VAR>=
 
@@ -202,12 +237,14 @@ final part and the contents as well.
 With =--use-mongodb=, downloads the stored =gzip_blob= or streams the
 GridFS object named by =gzip_blob_id=. Requires =MONGODB_URI=.
 
-** =receipt <PATH> [--json]=
+** =receipt <PATH> [--json | --annotations]=
 
 Decode a Cap'n Proto =RunReceipt= file (=*.capnp.bin=) under strict
 bounds (64 KiB frame ceiling, bounded traversal/nesting, zero trailing
 bytes, zero binary-to-JSON fallback) and print key/value TSV fields.
-Pass =--json= for an opt-in JSON inspection projection.
+Pass =--json= for an opt-in JSON inspection projection. Pass
+=--annotations= for the notes alone, as one JSON object sorted by key. The
+object is empty for a receipt without notes.
 
 ** =verify PATH= and =pack PATH -o FILE=
 

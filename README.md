@@ -136,6 +136,23 @@ the receipt includes arguments and host details. The
 [transfer guide](docs/orgmode/howto/verify-a-run.org) covers array jobs,
 moved logs and the limits of a digest check.
 
+### Keep notes with a run
+
+`--meta` keeps literal `KEY=VALUE` notes in the private receipt. The shell
+computes a value such as the Git revision before `bless` starts.
+
+```bash
+run=$(mktemp -d)
+bless --dir "$run" --receipt "$run/run.bin" \
+  --meta "revision=$(git rev-parse HEAD)" --meta case=baseline -- ./solver
+bless receipt "$run/run.bin" --annotations
+```
+
+Add `-i` to type notes at the terminal. A blank line starts the command, which
+keeps its own standard input. Logs, `verify` summaries and exported events
+leave the notes out. The [option reference](docs/orgmode/reference/cli.org)
+lists the limits.
+
 ### Match a warning to a run
 
 Use `--export-run-uuid` to pass a fresh `BLESS_RUN_UUID` to the child.

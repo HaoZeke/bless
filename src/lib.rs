@@ -35,6 +35,7 @@ pub(crate) mod bless_receipt_capnp {
     include!(concat!(env!("OUT_DIR"), "/bless_receipt_capnp.rs"));
 }
 
+pub(crate) mod annotations;
 pub(crate) mod cli;
 #[cfg(feature = "mongodb")]
 pub(crate) mod db;
@@ -154,6 +155,11 @@ async fn run_parsed(cli: Cli) -> Result<ExitCode, BlessError> {
 }
 
 async fn run_async(cli: Cli) -> Result<ExitCode, BlessError> {
+    if cli.annotations.requested() && (cli.receipt.is_none() || cli.query.is_some()) {
+        return Err(BlessError::Config(
+            "--meta and --interactive need a command and --receipt".into(),
+        ));
+    }
     if cli.export_run_uuid {
         if cli.query.is_some()
             || cli
@@ -217,6 +223,10 @@ async fn run_async(cli: Cli) -> Result<ExitCode, BlessError> {
         return Ok(ExitCode::SUCCESS);
     }
 
+    // Ask while signals still have their default effect, so closing the
+    // terminal at a question ends bless.
+    let notes = cli.annotations.collect(&cli.redact_env)?;
+
     #[cfg(unix)]
     watch_auxiliary_signals();
 
@@ -257,7 +267,7 @@ async fn run_async(cli: Cli) -> Result<ExitCode, BlessError> {
     persist_if_needed(&cli, &run_uuid, &outcome).await?;
 
     if let (Some(path), Some(receipt)) = (&cli.receipt, outcome.receipt) {
-        write_receipt_file(path, &receipt)?;
+        write_receipt_file(path, &receipt, &notes)?;
     }
     Ok(ExitCode::from(outcome.exit_code))
 }
