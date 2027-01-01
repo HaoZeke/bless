@@ -34,17 +34,28 @@ pub struct GzipFile {
 }
 
 impl LoggerHandles {
+    fn writers(&self) -> impl Iterator<Item = &GzipLogWrapper> {
+        [
+            self.gzip_logger.as_deref(),
+            self.stdout_gzip.as_deref(),
+            self.stderr_gzip.as_deref(),
+        ]
+        .into_iter()
+        .flatten()
+    }
+
     pub fn finish_all(&self) -> Result<(), BlessError> {
-        if let Some(ref logger) = self.gzip_logger {
-            logger.finish()?;
+        let mut failure = None;
+        for writer in self.writers() {
+            if let Err(err) = writer.finish() {
+                failure.get_or_insert(err);
+            }
         }
-        if let Some(ref logger) = self.stdout_gzip {
-            logger.finish()?;
-        }
-        if let Some(ref logger) = self.stderr_gzip {
-            logger.finish()?;
-        }
-        Ok(())
+        failure.map_or(Ok(()), |err| Err(err.into()))
+    }
+
+    pub fn digests(&self) -> impl Iterator<Item = (u64, [u8; 32])> + '_ {
+        self.writers().flat_map(GzipLogWrapper::digests)
     }
 
     /// Gzip paths this logger created. Empty for `-o -`.

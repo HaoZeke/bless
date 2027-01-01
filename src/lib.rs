@@ -355,6 +355,11 @@ async fn run_local(
 
     if let Some(receipt_path) = cli.receipt.as_deref() {
         let logs = hash_gzip_artifacts(&handles.gzip_files())?;
+        if !handles.digests().eq(logs.iter().map(|log| (log.size_bytes, log.sha256))) {
+            return Err(BlessError::Config(
+                "log contents changed during capture, refusing to write a receipt".into(),
+            ));
+        }
         let duration_ms = u64::try_from(elapsed.as_millis()).unwrap_or(u64::MAX);
         let receipt = RunReceipt {
             schema_version: RECEIPT_SCHEMA_VERSION,
