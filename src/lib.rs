@@ -295,6 +295,7 @@ async fn run_local(
 
     let redacted_cmd = redactor.redact(command);
     let redacted_args: Vec<String> = args.iter().map(|a| redactor.redact(a)).collect();
+    #[cfg(feature = "mongodb")]
     let redacted_args_joined = redacted_args.join(" ");
 
     let start_time = SystemTime::now();
@@ -310,10 +311,7 @@ async fn run_local(
             res
         }
         Err(BlessError::Io(e)) => {
-            error!(
-                "Failed to run command: {} {}",
-                redacted_cmd, redacted_args_joined
-            );
+            error!("Failed to run command: {redacted_cmd}");
             error!("Error: {}", e);
             handles.finish_all()?;
             return Err(BlessError::Io(e));
@@ -339,12 +337,9 @@ async fn run_local(
         };
         let formatted = when::duration(elapsed);
         if !skip_duration_trace {
-            trace!(
-                "{} {} took {} to complete.",
-                redacted_cmd,
-                redacted_args_joined,
-                formatted
-            );
+            // A shell script or an input value can span many lines. Keep
+            // arguments in the requested metadata, away from the log stream.
+            trace!("{redacted_cmd} took {formatted} to complete.");
         }
         formatted
     };
