@@ -43,6 +43,10 @@ jobs:
       - name: Test
         run: cargo test --locked
 
+      - name: RO-Crate validator
+        if: runner.os == 'Linux'
+        run: scripts/check-ro-crate target/debug/bless
+
       - name: Clippy mongodb
         run: cargo clippy --features mongodb --locked -- -D warnings
 

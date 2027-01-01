@@ -136,6 +136,24 @@ the receipt includes arguments and host details. The
 [transfer guide](docs/orgmode/howto/verify-a-run.org) covers array jobs,
 moved logs and the limits of a digest check.
 
+### Keep notes with a run
+
+`--meta` keeps literal `KEY=VALUE` notes in the private receipt. The shell
+computes a value such as the Git revision before `bless` starts.
+
+```bash
+run=$(mktemp -d)
+bless --dir "$run" --receipt "$run/run.bin" \
+  --meta "revision=$(git describe --always --long --dirty --abbrev=40)" \
+  --meta case=baseline -- ./solver
+bless receipt "$run/run.bin" --annotations
+```
+
+Add `-i` to type notes at the terminal. A blank line starts the command, which
+keeps its own standard input. Logs, `verify` summaries and exported events
+leave the notes out. The [option reference](docs/orgmode/reference/cli.org)
+lists the limits.
+
 ### Match a warning to a run
 
 Use `--export-run-uuid` to pass a fresh `BLESS_RUN_UUID` to the child.
@@ -153,6 +171,19 @@ The last command writes an OTLP/HTTP JSON request to stdout. It opens
 no network connection. A retry gets its own UUID. Exporting the same
 receipt again preserves the event ID. Check the expected job, UUID
 and receipt digest independently before relying on a match.
+
+### Describe a run for a research archive
+
+```bash
+cd "$run"
+bless verify run.bin --ro-crate --software-url https://github.com/example/solver \
+  --software-version 1.4.2 > ro-crate-metadata.json
+```
+
+This makes the directory a [Process Run Crate](https://w3id.org/ro/wfrun/process/0.6)
+with the command, its times and its outcome, and each log with its SHA-256. The
+host, the job and your notes stay out. Use `--license` to say how others may use
+the run.
 
 ### Query stored runs
 

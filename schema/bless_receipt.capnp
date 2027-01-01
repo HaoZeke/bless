@@ -38,6 +38,12 @@ struct SlurmMeta {
   clusterName @9 :Text;
 }
 
+# One literal note from the operator. Keys are unique within a receipt.
+struct Annotation {
+  key @0 :Text;
+  value @1 :Text;
+}
+
 struct RunReceipt {
   schemaVersion @0 :UInt32;
   runUuid @1 :Text;
@@ -55,7 +61,7 @@ struct RunReceipt {
   # Peak resident set size of reaped child processes in KiB (Unix getrusage).
   hasMaxRssKib @12 :Bool;
   maxRssKib @13 :UInt64;
-  # True when bless forwarded SIGINT or SIGTERM to the child process group.
+  # True when bless forwarded SIGINT or SIGTERM to the command.
   signaledByBless @14 :Bool;
   # Present when at least one SLURM_* environment variable was set.
   slurm @15 :SlurmMeta;
@@ -65,4 +71,7 @@ struct RunReceipt {
   scrubbedEnv @17 :List(Text);
   # Variable names (never values) redacted from captured logs and receipt args.
   redactedEnv @18 :List(Text);
+  # Private claims by the operator, absent when none were given. Summaries and
+  # exported events leave them out, and they never identify a run.
+  annotations @19 :List(Annotation);
 }

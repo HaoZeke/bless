@@ -9,8 +9,9 @@ bless --serve ADDR
 bless [--dir DIR] ls
 bless [--dir DIR] show <id>
 bless [--dir DIR] fetch <id> [-o PATH]
-bless receipt <PATH> [--json]
+bless receipt <PATH> [--json | --annotations]
 bless [--dir DIR] verify <PATH> [--json | --otlp] [CHECKS]
+bless verify <PATH> --ro-crate --software-url URL --software-version VERSION [--license URL|TEXT] [CHECKS]
 bless verify --archive <FILE> [--json | --otlp] [CHECKS]
 bless [--dir DIR] pack <PATH> -o <FILE> [CHECKS]
 #+end_example
@@ -94,6 +95,44 @@ On Unix, new receipts and gzip files grant access only to the owner.
 The receipt can include arguments and paths. Keep it in a directory you
 control.
 
+** =--meta <KEY=VALUE>=
+
+Keep a literal note in the receipt. Repeat the option for more notes. It
+needs a command and =--receipt=. The first equals sign ends the key. The
+values of =--redact-env= variables are masked in a note and refused in a key.
+
+| Part    | Limit                                                          |
+|---------+----------------------------------------------------------------|
+| Key     | Up to 64 letters, digits, =_=, =-= or =.=, with a letter first |
+| Value   | One line of 1 to 1024 bytes                                    |
+| Receipt | 32 notes with distinct keys, 8192 bytes in total               |
+
+A note outside these limits stops =bless= before the command starts. The
+error gives the position of the note and leaves out its text.
+
+Only =receipt --annotations= prints the notes. They stay out of the log
+files, the other views of a receipt, MongoDB and the serve protocol. Other
+users of a machine can read a command line while it runs, so keep
+passwords out of =--meta=.
+
+** =-i, --interactive=
+
+Ask for notes on the controlling terminal before the command starts. The
+limits of =--meta= apply, and both options can supply notes for one run. A
+refused line is asked again. A blank line starts the command, and the end
+of input cancels it.
+
+The command keeps its own standard input. =bless= never runs typed text.
+The shell can compute a value:
+
+#+begin_src bash
+bless --receipt run.bin \
+  --meta "revision=$(git describe --always --long --dirty --abbrev=40)" -- ./solver
+#+end_src
+
+Git gives the full commit here and adds =-dirty= when a tracked file has
+uncommitted changes. Untracked files are left out of that check.
+
 ** =--scrub-env <VAR>=
 
 Remove =VAR= from the wrapped child process environment (repeatable;
@@ -110,9 +149,10 @@ variable from the child instead.
 
 ** =--term-grace-secs <SECS>=
 
-Seconds to wait after forwarding =SIGTERM= to the wrapped child process
-group before escalating to =SIGKILL=. Default: =10=. After child exit,
-=bless= drains remaining pipes, finalizes gzip trailers, writes any
+Seconds the command has to end after =bless= forwards a =SIGTERM= or
+=SIGINT= to it. =SIGKILL= ends it after that. Default: =10=. A further signal
+goes on to the command too, and the time still counts from the first one.
+After child exit, =bless= drains remaining pipes, finalizes gzip trailers, writes any
 =--receipt=, and exits with the child status.
 
 ** =--no-timestamp=
@@ -202,12 +242,14 @@ final part and the contents as well.
 With =--use-mongodb=, downloads the stored =gzip_blob= or streams the
 GridFS object named by =gzip_blob_id=. Requires =MONGODB_URI=.
 
-** =receipt <PATH> [--json]=
+** =receipt <PATH> [--json | --annotations]=
 
 Decode a Cap'n Proto =RunReceipt= file (=*.capnp.bin=) under strict
 bounds (64 KiB frame ceiling, bounded traversal/nesting, zero trailing
 bytes, zero binary-to-JSON fallback) and print key/value TSV fields.
-Pass =--json= for an opt-in JSON inspection projection.
+Pass =--json= for an opt-in JSON inspection projection. Pass
+=--annotations= for the notes alone, as one JSON object sorted by key. The
+object is empty for a receipt without notes.
 
 ** =verify PATH= and =pack PATH -o FILE=
 
@@ -262,6 +304,22 @@ paths, labels, hosts, partitions and raw lines. The event uses
 the scheduler fields saved at capture. The collector can add its
 own observation time. The [[https://opentelemetry.io/docs/specs/semconv/registry/attributes/log/][record UID convention]] is in development.
 The =bless.*= attributes belong to this application.
+
+Pass =--ro-crate= to =verify= for the content of =ro-crate-metadata.json=, which
+makes the directory of the receipt a [[https://w3id.org/ro/wfrun/process/0.6][Process Run Crate]] 0.6. It has:
+
+- the command with its arguments, the start, the end and the exit code or signal
+- the program, with the home page or source that =--software-url= names and its
+  =--software-version=. A receipt knows neither, and RO-Crate asks for both
+- the peak memory in KiB
+- each log with its size and SHA-256
+- the SHA-256 of the receipt
+- what =--license= says: the URL of a license, or a sentence on how the run may
+  be used. Without the option the crate says that no license is stated
+
+It leaves out the host, the scheduler fields and the notes. The receipt has
+them, so the crate does not list it. The receipt and its logs have to be in one
+directory, so =--dir= and =--archive= do not go with this option.
 
 =pack= writes a new gzip-compressed tar archive. It uses only the original
 binary receipt and the verified gzip files. Each member has a single
@@ -348,10 +406,36 @@ Example: =--remote :5678=
 Requires =--remote=. Also write a local gzip file (default
 ={label}_{uuid}.log.gz= unless =-o= is set).
 
+* Terminals and signals
+
+At a terminal the command behaves as it does without =bless=. It reads what
+you type, and Ctrl-C, Ctrl-Z, =bg= and =fg= work on both. A command that
+handles Ctrl-C decides for itself whether to end. In a script, Ctrl-C also
+ends a run started with =&=, which a shell spares other commands.
+
+Closing the terminal leaves the run going, as =nohup= does. The command
+starts with =SIGHUP= ignored, and =bless= still finishes the log and the
+receipt. Slurm ends every process of a step when the terminal of
+=srun --pty= closes. Use =sbatch= for a run that has to outlast it.
+
+=bless= forwards a =SIGTERM= or =SIGINT= that another process sends to it.
+
+| Where =bless= runs          | What gets the signal                            |
+|-----------------------------+-------------------------------------------------|
+| Without a terminal          | The command and every process in its group      |
+| First in a job at a prompt  | The whole job, including the rest of a pipeline |
+| Anywhere else at a terminal | The command                                     |
+
+At a terminal the =SIGKILL= after the grace period goes to the command alone.
+
 * Exit codes
 
 =bless= passes through the exit code of the wrapped command. If the command
-exits with code 42, =bless= exits with code 42.
+exits with code 42, =bless= exits with code 42. A command that a signal ended
+gives 128 plus the number of the signal.
+
+After an interrupt =bless= itself ends by =SIGINT=. The shell shows 130, and
+a script or loop around =bless= stops, as it does without =bless=.
 
 A capture error takes precedence over the child status. The command
 reports the error on stderr and returns 1. Invalid command-line syntax
