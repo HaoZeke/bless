@@ -298,6 +298,47 @@ fn a_blocked_rotation_keeps_both_streams_readable_and_omits_the_receipt() {
 }
 
 #[test]
+fn reject_env_masks_that_cannot_match_a_single_text_line_before_capture() {
+    use std::ffi::OsStr;
+    use std::os::unix::ffi::OsStrExt;
+
+    for value in [
+        b"sample-a\nsample-b".as_slice(),
+        b"sample-a\rsample-b",
+        b"sample-a\xffsample-b",
+    ] {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path();
+        let out = bless(dir)
+            .args(["--redact-env", "MASK", "--receipt", "run.bin"])
+            .args(["--", "touch", "ran"])
+            .env("MASK", OsStr::from_bytes(value))
+            .output()
+            .unwrap();
+        reject(&out);
+        let error = String::from_utf8(out.stderr).unwrap();
+        assert!(error.contains("--redact-env") && error.contains("MASK"));
+        assert!(!error.contains("sample-"));
+        assert_eq!(fs::read_dir(dir).unwrap().count(), 0);
+    }
+}
+
+#[test]
+fn empty_and_unset_environment_masks_are_harmless() {
+    let tmp = tempfile::tempdir().unwrap();
+    let out = bless(tmp.path())
+        .args(["--redact-env", "EMPTY", "--redact-env", "ABSENT"])
+        .args(["--receipt", "run.bin", "--", "echo", "test-line"])
+        .env("EMPTY", "")
+        .env_remove("ABSENT")
+        .output()
+        .unwrap();
+    success(&out);
+    assert!(String::from_utf8(out.stdout).unwrap().contains("test-line"));
+    success(&verify(tmp.path(), &[]));
+}
+
+#[test]
 fn capture_settings_are_explicit_strict_and_preserve_all_redactions() {
     let tmp = tempfile::tempdir().unwrap();
     let dir = tmp.path();
