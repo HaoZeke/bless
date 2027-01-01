@@ -5,9 +5,11 @@
 //! error instead of a write or read of the target.
 
 use std::fs::{self, File, OpenOptions};
-use std::io::{self, Read, Write};
+#[cfg(any(feature = "serve", test))]
+use std::io::Write;
+use std::io::{self, Read};
 use std::path::Path;
-use uuid::Uuid;
+use tempfile::NamedTempFile;
 
 pub(crate) fn create_exclusive(path: &Path) -> io::Result<File> {
     let mut opts = OpenOptions::new();
@@ -21,8 +23,19 @@ pub(crate) fn open_read_nofollow(path: &Path) -> io::Result<File> {
     let mut opts = OpenOptions::new();
     opts.read(true);
     #[cfg(unix)]
-    nofollow(&mut opts);
-    opts.open(path)
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        // Opening a FIFO must not wait for a writer before the type check.
+        opts.custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK);
+    }
+    let file = opts.open(path)?;
+    if !file.metadata()?.is_file() {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "expected a regular file",
+        ));
+    }
+    Ok(file)
 }
 
 #[cfg(feature = "serve")]
@@ -30,16 +43,25 @@ pub(crate) fn open_append_nofollow(path: &Path) -> io::Result<File> {
     let mut opts = OpenOptions::new();
     opts.create(true).append(true);
     #[cfg(unix)]
-    nofollow(&mut opts);
-    opts.open(path)
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        opts.mode(0o600)
+            .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK);
+    }
+    let file = opts.open(path)?;
+    if !file.metadata()?.is_file() {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "expected a regular index file",
+        ));
+    }
+    Ok(file)
 }
 
 pub(crate) fn copy_to_new_file(src: &Path, dest: &Path) -> io::Result<u64> {
     let mut input = open_read_nofollow(src)?;
-    let perms = input.metadata()?.permissions();
     let mut output = create_exclusive(dest)?;
     let copied = io::copy(&mut input, &mut output)?;
-    output.set_permissions(perms)?;
     Ok(copied)
 }
 
@@ -47,7 +69,7 @@ pub(crate) fn copy_to_new_file(src: &Path, dest: &Path) -> io::Result<u64> {
 pub(crate) fn append_bytes_nofollow(path: &Path, bytes: &[u8]) -> io::Result<()> {
     let mut file = open_append_nofollow(path)?;
     file.write_all(bytes)?;
-    Ok(())
+    file.sync_data()
 }
 
 /// Read up to `max_bytes` from `path` without following a trailing symlink.
@@ -68,41 +90,59 @@ pub(crate) fn read_bounded_nofollow(path: &Path, max_bytes: usize) -> io::Result
     Ok(buf)
 }
 
-/// Atomically write `bytes` to `dest` via a sibling exclusive temp file,
-/// `sync_all`, and `rename`, refusing if `dest` is a symlink or directory.
-pub(crate) fn write_atomic_nofollow(dest: &Path, bytes: &[u8]) -> io::Result<()> {
-    reject_symlink_or_dir(dest)?;
-
-    let parent = match dest.parent() {
-        Some(p) if !p.as_os_str().is_empty() => p,
-        _ => Path::new("."),
-    };
-    let tmp_name = format!(".bless-tmp-{}.tmp", Uuid::new_v4());
-    let tmp_path = parent.join(tmp_name);
-
-    let write_res = (|| -> io::Result<()> {
-        let mut file = create_exclusive(&tmp_path)?;
-        file.write_all(bytes)?;
-        file.sync_all()?;
-        Ok(())
-    })();
-
-    if let Err(err) = write_res {
-        let _ = fs::remove_file(&tmp_path);
-        return Err(err);
+/// Reject a conflicting destination before starting a child. Publication also
+/// uses a no-replace operation in case the name changes during the run.
+pub(crate) fn require_new(path: &Path) -> io::Result<()> {
+    match fs::symlink_metadata(path) {
+        Ok(_) => Err(io::Error::new(
+            io::ErrorKind::AlreadyExists,
+            format!("destination already exists: {}", path.display()),
+        )),
+        Err(err) if err.kind() == io::ErrorKind::NotFound => Ok(()),
+        Err(err) => Err(err),
     }
+}
 
-    if let Err(err) = reject_symlink_or_dir(dest) {
-        let _ = fs::remove_file(&tmp_path);
-        return Err(err);
+pub(crate) fn parent_dir(path: &Path) -> &Path {
+    path.parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or(Path::new("."))
+}
+
+/// Write privately, sync, then publish in the same directory. The temporary
+/// disappears on write errors and when another writer claims the filename.
+pub(crate) fn publish_new(
+    dest: &Path,
+    write: impl FnOnce(&mut File) -> io::Result<()>,
+) -> io::Result<()> {
+    require_new(dest)?;
+    publish_file(dest, false, write)
+}
+
+fn publish_file(
+    dest: &Path,
+    replace: bool,
+    write: impl FnOnce(&mut File) -> io::Result<()>,
+) -> io::Result<()> {
+    let parent = parent_dir(dest);
+    let mut tmp = NamedTempFile::new_in(parent)?;
+    write(tmp.as_file_mut())?;
+    tmp.as_file().sync_all()?;
+    if replace {
+        reject_symlink_or_dir(dest)?;
+        tmp.persist(dest).map_err(|e| e.error)?;
+    } else {
+        tmp.persist_noclobber(dest).map_err(|e| e.error)?;
     }
-
-    if let Err(err) = fs::rename(&tmp_path, dest) {
-        let _ = fs::remove_file(&tmp_path);
-        return Err(err);
-    }
-
+    #[cfg(unix)]
+    File::open(parent)?.sync_all()?;
     Ok(())
+}
+
+/// Exercise the replacement variant independently of create-only captures.
+#[cfg(test)]
+fn write_atomic_nofollow(dest: &Path, bytes: &[u8]) -> io::Result<()> {
+    publish_file(dest, true, |file| file.write_all(bytes))
 }
 
 fn reject_symlink_or_dir(path: &Path) -> io::Result<()> {
@@ -130,7 +170,7 @@ fn reject_symlink_or_dir(path: &Path) -> io::Result<()> {
 #[cfg(unix)]
 fn nofollow(opts: &mut OpenOptions) {
     use std::os::unix::fs::OpenOptionsExt;
-    opts.custom_flags(libc::O_NOFOLLOW);
+    opts.mode(0o600).custom_flags(libc::O_NOFOLLOW);
 }
 
 #[cfg(test)]

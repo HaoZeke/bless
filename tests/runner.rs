@@ -381,7 +381,7 @@ mod tests {
 
         // Compute independent SHA-256 of finalized gzip file.
         let gz_bytes = std::fs::read(&log_path).unwrap();
-        let expected_sha = format!("{:x}", Sha256::digest(&gz_bytes));
+        let expected_sha = hex::encode(Sha256::digest(&gz_bytes));
 
         // Default TSV inspection
         let tsv = std::process::Command::new(env!("CARGO_BIN_EXE_bless"))

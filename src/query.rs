@@ -7,6 +7,8 @@ use std::time::SystemTime;
 
 use crate::cli::{Cli, QueryCommand};
 use crate::error::BlessError;
+use crate::storage_backends::gzip::{part_number, part_path, part_stem};
+use crate::when;
 
 const UUID_LEN: usize = 36;
 
@@ -21,6 +23,23 @@ pub(crate) struct LocalRunFile {
 }
 
 pub(crate) async fn run(query: &QueryCommand, cli: &Cli) -> Result<(), BlessError> {
+    #[cfg(feature = "mongodb")]
+    if cli.use_mongodb
+        && matches!(
+            query,
+            QueryCommand::Verify { .. } | QueryCommand::Pack { .. }
+        )
+    {
+        return Err(BlessError::Config(
+            "verify and pack require local logs".into(),
+        ));
+    }
+    if let QueryCommand::Verify { input, json } = query {
+        return crate::verify::verify(input, cli.dir.as_deref(), *json);
+    }
+    if let QueryCommand::Pack { input, output } = query {
+        return crate::verify::pack(input, cli.dir.as_deref(), output);
+    }
     if let QueryCommand::Receipt { path, json } = query {
         #[cfg(feature = "mongodb")]
         if cli.use_mongodb {
@@ -64,9 +83,11 @@ fn run_local(query: &QueryCommand, src_dir: &Path, dest_dir: &Path) -> Result<()
             let matched = resolve_id(&runs, id)?;
             fetch_local_to(src_dir, dest_dir, &matched, output.as_deref())
         }
-        QueryCommand::Receipt { .. } => Err(BlessError::Config(
-            "receipt query must be handled before local directory dispatch".into(),
-        )),
+        QueryCommand::Receipt { .. } | QueryCommand::Verify { .. } | QueryCommand::Pack { .. } => {
+            Err(BlessError::Config(
+                "receipt query must be handled before local directory dispatch".into(),
+            ))
+        }
     }
 }
 
@@ -204,9 +225,11 @@ async fn run_mongo(query: &QueryCommand, cli: &Cli) -> Result<(), BlessError> {
             let docs = unique_mongo_docs(docs, id)?;
             fetch_mongo(&storage, &docs, output.as_deref()).await
         }
-        QueryCommand::Receipt { .. } => Err(BlessError::Config(
-            "--use-mongodb cannot be combined with `receipt`".into(),
-        )),
+        QueryCommand::Receipt { .. } | QueryCommand::Verify { .. } | QueryCommand::Pack { .. } => {
+            Err(BlessError::Config(
+                "--use-mongodb cannot be combined with `receipt`".into(),
+            ))
+        }
     }
 }
 
@@ -234,7 +257,7 @@ pub(crate) fn uuid_matches_id(uuid: &str, id: &str) -> bool {
 }
 
 pub(crate) fn parse_run_filename(name: &str) -> Option<(String, String, Option<String>)> {
-    let stem = name.strip_suffix(".log.gz")?;
+    let (stem, _) = part_stem(name.strip_suffix(".log.gz")?);
     // Control characters break the TSV `ls` rows and are not bless names.
     if stem.chars().any(char::is_control) {
         return None;
@@ -296,6 +319,7 @@ pub(crate) fn list_local(dir: &Path) -> Result<Vec<LocalRunFile>, BlessError> {
         a.uuid
             .cmp(&b.uuid)
             .then_with(|| stream_sort_key(&a.stream).cmp(&stream_sort_key(&b.stream)))
+            .then_with(|| part_number(&a.filename).cmp(&part_number(&b.filename)))
             .then_with(|| a.filename.cmp(&b.filename))
     });
     Ok(runs)
@@ -345,7 +369,7 @@ pub(crate) fn resolve_id<'a>(
 
 fn format_mtime(mtime: SystemTime) -> String {
     match mtime.duration_since(SystemTime::UNIX_EPOCH) {
-        Ok(_) => humantime::format_rfc3339_seconds(mtime).to_string(),
+        Ok(_) => when::rfc3339(mtime),
         Err(_) => "-".into(),
     }
 }
@@ -400,6 +424,42 @@ fn fetch_local_to(
         return Err(BlessError::Config("no run matching id".into()));
     }
     let uuid = &matched[0].uuid;
+    if matched.iter().any(|run| part_number(&run.filename) > 1) {
+        if output.is_some() {
+            return Err(BlessError::Config(format!(
+                "run {uuid} has multiple parts, omit -o to copy every file"
+            )));
+        }
+        let mut counts = [0usize; 3];
+        let mut copies = Vec::new();
+        for run in matched {
+            let (slot, suffix) = match run.stream.as_deref() {
+                None => (0, ""),
+                Some("stdout") => (1, "_stdout"),
+                Some("stderr") => (2, "_stderr"),
+                _ => return Err(BlessError::Config("unknown log stream".into())),
+            };
+            counts[slot] += 1;
+            let number = part_number(&run.filename);
+            if counts[slot] != number || run.label != matched[0].label {
+                return Err(BlessError::Config(format!(
+                    "missing or conflicting parts for {uuid}"
+                )));
+            }
+            let base = dest_dir.join(format!("{uuid}{suffix}.log.gz"));
+            let dest = part_path(&base, number);
+            crate::safe_fs::require_new(&dest)?;
+            copies.push((src_dir.join(&run.filename), dest));
+        }
+        let [combined, stdout, stderr] = counts.map(|count| count > 0);
+        if stdout != stderr || combined == stdout {
+            return Err(BlessError::Config(format!("incomplete streams for {uuid}")));
+        }
+        for (src, dest) in copies {
+            crate::safe_fs::copy_to_new_file(&src, &dest)?;
+        }
+        return Ok(());
+    }
     match output {
         Some("-") => {
             if matched.len() > 1 {

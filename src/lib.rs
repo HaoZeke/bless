@@ -9,7 +9,6 @@
 use std::process::ExitCode;
 use std::time::{Duration, Instant, SystemTime};
 
-use clap::Parser;
 use log::{error, trace};
 use uuid::Uuid;
 
@@ -25,8 +24,8 @@ use crate::receipt::{
     RECEIPT_SCHEMA_VERSION,
 };
 use crate::runner::{
-    exit_code_from_status, normalize_scrub_env, run_command_with_options, signal_from_status,
-    Redactor, RunOptions,
+    exit_code_from_status, normalize_scrub_env, run_in_directory, signal_from_status, Redactor,
+    RunOptions,
 };
 #[cfg(feature = "mongodb")]
 use crate::storage_backends::mongodb::{MongoDBStorage, SaveGzipBlobParams};
@@ -45,7 +44,10 @@ pub(crate) mod query;
 pub(crate) mod receipt;
 pub mod runner;
 pub(crate) mod safe_fs;
+pub(crate) mod settings;
 pub(crate) mod storage_backends;
+pub(crate) mod verify;
+pub(crate) mod when;
 
 #[cfg(feature = "serve")]
 #[allow(clippy::all, unused_parens, dead_code)]
@@ -59,6 +61,7 @@ pub(crate) mod serve;
 
 struct CommandOutcome {
     exit_code: u8,
+    receipt: Option<RunReceipt>,
     #[cfg_attr(not(any(feature = "serve", feature = "mongodb")), allow(dead_code))]
     duration: String,
     #[cfg(feature = "mongodb")]
@@ -140,7 +143,7 @@ fn watch_auxiliary_signals() {
 
 /// Parse CLI arguments and run the selected bless command.
 pub fn run() -> Result<ExitCode, BlessError> {
-    let cli = Cli::parse();
+    let cli = settings::parse()?;
     run_parsed(cli)
 }
 
@@ -150,6 +153,25 @@ async fn run_parsed(cli: Cli) -> Result<ExitCode, BlessError> {
 }
 
 async fn run_async(cli: Cli) -> Result<ExitCode, BlessError> {
+    if cli.rotate_bytes.is_some() {
+        if cli.query.is_some() || cli.gzip_output() == Some("-") {
+            return Err(BlessError::Config(
+                "--rotate-bytes requires a local capture".into(),
+            ));
+        }
+        #[cfg(feature = "mongodb")]
+        if cli.use_mongodb {
+            return Err(BlessError::Config(
+                "MongoDB stores one log per stream and cannot rotate".into(),
+            ));
+        }
+        #[cfg(feature = "serve")]
+        if cli.serve.is_some() {
+            return Err(BlessError::Config(
+                "--rotate-bytes requires a local capture".into(),
+            ));
+        }
+    }
     if let Some(ref query) = cli.query {
         #[cfg(feature = "serve")]
         if cli.serve.is_some() || cli.remote.is_some() {
@@ -201,7 +223,14 @@ async fn run_async(cli: Cli) -> Result<ExitCode, BlessError> {
             Ok(outcome) => (i32::from(outcome.exit_code), outcome.duration.as_str()),
             Err(_) => (1, "unknown"),
         };
-        finish_remote(remote.take(), exit_code, duration).await;
+        if let Some(remote) = remote.take() {
+            if let Err(error) = remote.finish(exit_code, duration).await {
+                if result.is_ok() {
+                    return Err(error);
+                }
+                eprintln!("bless: remote session close failed: {error}");
+            }
+        }
     }
 
     let outcome = result?;
@@ -209,6 +238,9 @@ async fn run_async(cli: Cli) -> Result<ExitCode, BlessError> {
     #[cfg(feature = "mongodb")]
     persist_if_needed(&cli, &run_uuid, &outcome).await?;
 
+    if let (Some(path), Some(receipt)) = (&cli.receipt, outcome.receipt) {
+        write_receipt_file(path, &receipt)?;
+    }
     Ok(ExitCode::from(outcome.exit_code))
 }
 
@@ -264,6 +296,10 @@ async fn run_local(
         dir: cli.dir.as_deref(),
     };
 
+    if let Some(path) = cli.receipt.as_deref() {
+        logger::check_receipt_target(&logger_config, path, cli.rotate_bytes.is_some())?;
+    }
+
     #[cfg(feature = "serve")]
     let extra = remote.map(|session| Box::new(session.logger()) as Box<dyn log::Log>);
     #[cfg(feature = "serve")]
@@ -273,6 +309,10 @@ async fn run_local(
     };
     #[cfg(not(feature = "serve"))]
     let handles = setup_logger(&logger_config)?;
+
+    if let Some(limit) = cli.rotate_bytes {
+        handles.rotate_at(limit);
+    }
 
     #[cfg(feature = "mongodb")]
     let persist_files = if cli.use_mongodb {
@@ -289,11 +329,12 @@ async fn run_local(
 
     let redacted_cmd = redactor.redact(command);
     let redacted_args: Vec<String> = args.iter().map(|a| redactor.redact(a)).collect();
+    #[cfg(feature = "mongodb")]
     let redacted_args_joined = redacted_args.join(" ");
 
     let start_time = SystemTime::now();
     let start_instant = Instant::now();
-    let run_result = match run_command_with_options(command, args, &run_opts).await {
+    let run_result = match run_in_directory(command, args, &run_opts, cli.cwd.as_deref()).await {
         Ok(res) => {
             if !res.status.success() {
                 error!(
@@ -304,10 +345,7 @@ async fn run_local(
             res
         }
         Err(BlessError::Io(e)) => {
-            error!(
-                "Failed to run command: {} {}",
-                redacted_cmd, redacted_args_joined
-            );
+            error!("Failed to run command: {redacted_cmd}");
             error!("Error: {}", e);
             handles.finish_all()?;
             return Err(BlessError::Io(e));
@@ -331,34 +369,44 @@ async fn run_local(
                 false
             }
         };
-        let formatted = humantime::format_duration(elapsed).to_string();
+        let formatted = when::duration(elapsed);
         if !skip_duration_trace {
-            trace!(
-                "{} {} took {} to complete.",
-                redacted_cmd,
-                redacted_args_joined,
-                formatted
-            );
+            // A shell script or an input value can span many lines. Keep
+            // arguments in the requested metadata, away from the log stream.
+            trace!("{redacted_cmd} took {formatted} to complete.");
         }
         formatted
     };
 
     handles.finish_all()?;
+    if !run_result.capture_complete {
+        return Err(BlessError::Config(
+            "capture incomplete, check the log for omitted lines or open pipes".into(),
+        ));
+    }
 
     let exit_code = exit_code_from_status(run_result.status);
 
-    if let Some(receipt_path) = cli.receipt.as_deref() {
+    let receipt = if cli.receipt.is_some() {
         let logs = hash_gzip_artifacts(&handles.gzip_files())?;
+        if !handles
+            .digests()
+            .eq(logs.iter().map(|log| (log.size_bytes, log.sha256)))
+        {
+            return Err(BlessError::Config(
+                "log contents changed during capture, refusing to write a receipt".into(),
+            ));
+        }
         let duration_ms = u64::try_from(elapsed.as_millis()).unwrap_or(u64::MAX);
-        let receipt = RunReceipt {
+        Some(RunReceipt {
             schema_version: RECEIPT_SCHEMA_VERSION,
             run_uuid: run_uuid.to_string(),
             label: cli.label.clone(),
             command: redacted_cmd,
             args: redacted_args,
             hostname: detect_hostname(),
-            started_at: humantime::format_rfc3339_seconds(start_time).to_string(),
-            finished_at: humantime::format_rfc3339_seconds(end_time).to_string(),
+            started_at: when::rfc3339(start_time),
+            finished_at: when::rfc3339(end_time),
             duration_ms,
             exit_code,
             signal: signal_from_status(run_result.status),
@@ -368,9 +416,10 @@ async fn run_local(
             logs,
             scrubbed_env,
             redacted_env,
-        };
-        write_receipt_file(receipt_path, &receipt)?;
-    }
+        })
+    } else {
+        None
+    };
 
     #[cfg(feature = "mongodb")]
     let persist = persist_files.map(|files| MongoPersist {
@@ -383,6 +432,7 @@ async fn run_local(
 
     Ok(CommandOutcome {
         exit_code,
+        receipt,
         duration,
         #[cfg(feature = "mongodb")]
         persist,
@@ -420,17 +470,4 @@ async fn persist_if_needed(
             .await?;
     }
     Ok(())
-}
-
-#[cfg(feature = "serve")]
-async fn finish_remote(
-    remote: Option<crate::rpc::client::RemoteSession>,
-    exit_code: i32,
-    duration: &str,
-) {
-    if let Some(remote) = remote {
-        if let Err(e) = remote.finish(exit_code, duration).await {
-            error!("remote session close failed: {e}");
-        }
-    }
 }

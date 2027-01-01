@@ -68,11 +68,21 @@ impl Redactor {
             validate_env_var_name("--redact-env", name)?;
             sorted.insert(name.clone());
         }
-        let values: Vec<String> = sorted
-            .iter()
-            .filter_map(|name| std::env::var(name).ok())
-            .filter(|v| !v.is_empty())
-            .collect();
+        let mut values = Vec::new();
+        for name in &sorted {
+            // The capture path sees one UTF-8 line at a time and strips CRLF.
+            // A value outside that domain cannot be masked reliably.
+            match std::env::var(name) {
+                Ok(value) if value.is_empty() => continue,
+                Ok(value) if !value.contains(['\r', '\n']) => values.push(value),
+                Err(std::env::VarError::NotPresent) => continue,
+                _ => {
+                    return Err(BlessError::Config(format!(
+                        "--redact-env requires a single UTF-8 line for {name}"
+                    )));
+                }
+            }
+        }
         Ok((Self::from_values(values), sorted.into_iter().collect()))
     }
 
@@ -143,6 +153,8 @@ pub struct RunResult {
     pub status: ExitStatus,
     pub signaled_by_bless: bool,
     pub max_rss_kib: Option<u64>,
+    /// False if a line exceeded the limit or an inherited pipe stayed open.
+    pub capture_complete: bool,
 }
 
 pub fn exit_code_from_status(status: ExitStatus) -> u8 {
@@ -205,6 +217,15 @@ pub async fn run_command_with_options(
     args: &[String],
     opts: &RunOptions,
 ) -> Result<RunResult, BlessError> {
+    run_in_directory(command, args, opts, None).await
+}
+
+pub(crate) async fn run_in_directory(
+    command: &str,
+    args: &[String],
+    opts: &RunOptions,
+    cwd: Option<&std::path::Path>,
+) -> Result<RunResult, BlessError> {
     let scrubbed = normalize_scrub_env(&opts.scrub_env)?;
 
     // Register Unix termination handlers before spawning so a SIGTERM/SIGINT
@@ -217,6 +238,9 @@ pub async fn run_command_with_options(
     // argv is passed through as a vector. Bless does not join it into a shell
     // command, so arguments that look like flags stay arguments of `command`.
     let mut cmd = Command::new(command);
+    if let Some(cwd) = cwd {
+        cmd.current_dir(cwd);
+    }
     cmd.args(args)
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -284,73 +308,101 @@ pub async fn run_command_with_options(
         }
     };
 
-    drain_readers(stdout_task, stderr_task).await?;
+    let capture_complete = drain_readers(stdout_task, stderr_task).await?;
     let max_rss_kib = children_max_rss_kib();
 
     Ok(RunResult {
         status,
         signaled_by_bless,
         max_rss_kib,
+        capture_complete,
     })
 }
 
-async fn read_log_lines<R, F>(reader: R, stream: &str, mut emit: F) -> std::io::Result<()>
+// Buffer a whole physical line before redaction. Splitting a redacted value
+// across separately logged chunks could expose part of the value.
+const LINE_LIMIT: usize = 1024 * 1024;
+
+async fn read_log_lines<R, F>(reader: R, stream: &str, mut emit: F) -> std::io::Result<bool>
 where
     R: AsyncRead + Unpin,
     F: FnMut(String),
 {
     let mut reader = BufReader::new(reader);
     let mut buf = Vec::new();
+    let mut discard = false;
+    let mut complete = true;
     loop {
-        buf.clear();
-        let n = reader.read_until(b'\n', &mut buf).await?;
-        if n == 0 {
+        let chunk = reader.fill_buf().await?;
+        let eof = chunk.is_empty();
+        if eof && buf.is_empty() && !discard {
             break;
         }
-        if buf.last() == Some(&b'\n') {
+        let newline = chunk.iter().position(|&byte| byte == b'\n');
+        let n = newline.unwrap_or(chunk.len());
+        // Allow one pending CR, including when CR and LF span two reads.
+        if !discard && n <= LINE_LIMIT + 1 - buf.len() {
+            buf.extend_from_slice(&chunk[..n]);
+        } else {
+            discard = true;
+        }
+        reader.consume(n + usize::from(newline.is_some()));
+        if newline.is_none() && !eof {
+            continue;
+        }
+        if newline.is_some() && buf.last() == Some(&b'\r') {
             buf.pop();
-            if buf.last() == Some(&b'\r') {
-                buf.pop();
+        }
+        if discard || buf.len() > LINE_LIMIT {
+            error!("{stream} line exceeds {LINE_LIMIT} bytes, entire line omitted");
+            complete = false;
+        } else {
+            match std::str::from_utf8(&buf) {
+                Ok(line) => emit(line.to_string()),
+                Err(_) => {
+                    error!("{stream} contained invalid UTF-8; logging a lossy line and continuing");
+                    emit(String::from_utf8_lossy(&buf).into_owned());
+                }
             }
         }
-        match std::str::from_utf8(&buf) {
-            Ok(line) => emit(line.to_string()),
-            Err(_) => {
-                error!("{stream} contained invalid UTF-8; logging a lossy line and continuing");
-                emit(String::from_utf8_lossy(&buf).into_owned());
-            }
-        }
+        buf.clear();
+        discard = false;
     }
-    Ok(())
+    Ok(complete)
 }
 
 async fn drain_readers(
-    stdout_task: tokio::task::JoinHandle<std::io::Result<()>>,
-    stderr_task: tokio::task::JoinHandle<std::io::Result<()>>,
-) -> Result<(), BlessError> {
+    stdout_task: tokio::task::JoinHandle<std::io::Result<bool>>,
+    stderr_task: tokio::task::JoinHandle<std::io::Result<bool>>,
+) -> Result<bool, BlessError> {
     let stdout_abort = stdout_task.abort_handle();
     let stderr_abort = stderr_task.abort_handle();
     let drain = async {
         let (stdout_res, stderr_res) = tokio::join!(stdout_task, stderr_task);
-        join_reader(stdout_res)?;
-        join_reader(stderr_res)?;
-        Ok(())
+        let out = join_reader(stdout_res)?;
+        let err = join_reader(stderr_res)?;
+        Ok(out && err)
     };
-    match tokio::time::timeout(PIPE_DRAIN, drain).await {
+    tokio::pin!(drain);
+    match tokio::time::timeout(PIPE_DRAIN, &mut drain).await {
         Ok(result) => result,
         Err(_) => {
             stdout_abort.abort();
             stderr_abort.abort();
-            Ok(())
+            // Join cancelled readers before closing an encoder they may use.
+            drain.await?;
+            error!("child exited while an output pipe remained open");
+            Ok(false)
         }
     }
 }
 
-fn join_reader(res: Result<std::io::Result<()>, tokio::task::JoinError>) -> Result<(), BlessError> {
+fn join_reader(
+    res: Result<std::io::Result<bool>, tokio::task::JoinError>,
+) -> Result<bool, BlessError> {
     match res {
-        Ok(Ok(())) => Ok(()),
-        Ok(Err(err)) => Err(BlessError::Io(err)),
-        Err(err) if err.is_cancelled() => Ok(()),
+        Ok(result) => result.map_err(BlessError::Io),
+        Err(err) if err.is_cancelled() => Ok(false),
         Err(err) => Err(BlessError::Io(std::io::Error::other(format!(
             "log reader failed: {err}"
         )))),
