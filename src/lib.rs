@@ -350,6 +350,11 @@ async fn run_local(
     };
 
     handles.finish_all()?;
+    if !run_result.capture_complete {
+        return Err(BlessError::Config(
+            "capture incomplete, check the log for omitted lines or open pipes".into(),
+        ));
+    }
 
     let exit_code = exit_code_from_status(run_result.status);
 
