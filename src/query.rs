@@ -34,8 +34,14 @@ pub(crate) async fn run(query: &QueryCommand, cli: &Cli) -> Result<(), BlessErro
             "verify and pack require local logs".into(),
         ));
     }
-    if let QueryCommand::Verify { input, json, otlp } = query {
-        return crate::verify::verify(input, cli.dir.as_deref(), *json, *otlp);
+    if let QueryCommand::Verify {
+        input,
+        archive,
+        json,
+        otlp,
+    } = query
+    {
+        return crate::verify::verify(input, cli.dir.as_deref(), *archive, *json, *otlp);
     }
     if let QueryCommand::Pack { input, output } = query {
         return crate::verify::pack(input, cli.dir.as_deref(), output);

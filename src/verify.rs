@@ -3,6 +3,8 @@
 //! A digest supplied from a trusted source pins the receipt. A matching file
 //! alone establishes consistency, without authenticating the issuer.
 
+mod archive;
+
 use std::collections::HashSet;
 use std::io::{self, Read};
 use std::path::Path;
@@ -100,9 +102,12 @@ fn local_name(path: &str) -> Result<&str, BlessError> {
 }
 
 fn load(input: &ReceiptFiles) -> Result<Inventory, BlessError> {
-    let path = &input.path;
+    let bytes = safe_fs::read_bounded_nofollow(&input.path, receipt::MAX_RECEIPT_BYTES)?;
+    inventory(input, bytes)
+}
+
+fn inventory(input: &ReceiptFiles, bytes: Vec<u8>) -> Result<Inventory, BlessError> {
     let expected = input.receipt_sha256.as_deref();
-    let bytes = safe_fs::read_bounded_nofollow(path, receipt::MAX_RECEIPT_BYTES)?;
     let digest = hex_sha256(&Sha256::digest(&bytes).into());
     if expected.is_some_and(|pin| !digest.eq_ignore_ascii_case(pin)) {
         return Err(BlessError::Config("receipt SHA-256 mismatch".into()));
@@ -191,6 +196,41 @@ impl<R: Read> Read for DigestReader<R> {
     }
 }
 
+/// Stream the same bytes to the consumer and the digest. Refuse an
+/// unexpected length before spending time on a large file.
+fn check_log(
+    log: &receipt::LogArtifact,
+    size: u64,
+    source: impl Read,
+    consume: impl FnOnce(&mut dyn Read) -> io::Result<()>,
+) -> io::Result<()> {
+    let mismatch = || {
+        io::Error::new(
+            io::ErrorKind::InvalidData,
+            format!("size or SHA-256 mismatch for {}", log.path),
+        )
+    };
+    if size != log.size_bytes {
+        return Err(mismatch());
+    }
+    let mut reader = DigestReader {
+        reader: source.take(size.saturating_add(1)),
+        hash: Sha256::new(),
+        size: 0,
+    };
+    consume(&mut reader)?;
+    let digest: [u8; 32] = reader.hash.finalize().into();
+    if reader.size != log.size_bytes || digest != log.sha256 {
+        return Err(mismatch());
+    }
+    Ok(())
+}
+
+fn drain(reader: &mut dyn Read) -> io::Result<()> {
+    io::copy(reader, &mut io::sink())?;
+    Ok(())
+}
+
 fn header(size: u64) -> tar::Header {
     let mut header = tar::Header::new_gnu();
     header.set_entry_type(tar::EntryType::Regular);
@@ -212,25 +252,9 @@ impl Inventory {
     ) -> io::Result<()> {
         for log in &self.receipt.logs {
             let file = safe_fs::open_read_nofollow(&dir.join(&log.path))?;
-            let mismatch = || {
-                io::Error::new(
-                    io::ErrorKind::InvalidData,
-                    format!("size or SHA-256 mismatch for {}", log.path),
-                )
-            };
-            if file.metadata()?.len() != log.size_bytes {
-                return Err(mismatch());
-            }
-            let mut reader = DigestReader {
-                reader: file.take(log.size_bytes.saturating_add(1)),
-                hash: Sha256::new(),
-                size: 0,
-            };
-            consume(log, &mut reader)?;
-            let digest: [u8; 32] = reader.hash.finalize().into();
-            if reader.size != log.size_bytes || digest != log.sha256 {
-                return Err(mismatch());
-            }
+            check_log(log, file.metadata()?.len(), file, |reader| {
+                consume(log, reader)
+            })?;
         }
         Ok(())
     }
@@ -239,15 +263,18 @@ impl Inventory {
 pub(crate) fn verify(
     input: &ReceiptFiles,
     dir: Option<&Path>,
+    archive: bool,
     json: bool,
     otlp: bool,
 ) -> Result<(), BlessError> {
-    let inventory = load(input)?;
-    let dir = dir.unwrap_or_else(|| safe_fs::parent_dir(&input.path));
-    inventory.visit_logs(dir, |_, reader| {
-        io::copy(reader, &mut io::sink())?;
-        Ok(())
-    })?;
+    let inventory = if archive {
+        archive::verify(input)?
+    } else {
+        let inventory = load(input)?;
+        let dir = dir.unwrap_or_else(|| safe_fs::parent_dir(&input.path));
+        inventory.visit_logs(dir, |_, reader| drain(reader))?;
+        inventory
+    };
     if otlp {
         return crate::otlp::write(&inventory.receipt, &inventory.digest);
     }
