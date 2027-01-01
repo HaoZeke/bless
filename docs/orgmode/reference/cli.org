@@ -10,7 +10,7 @@ bless [--dir DIR] ls
 bless [--dir DIR] show <id>
 bless [--dir DIR] fetch <id> [-o PATH]
 bless receipt <PATH> [--json]
-bless [--dir DIR] verify <PATH> [--json] [CHECKS]
+bless [--dir DIR] verify <PATH> [--json | --otlp] [CHECKS]
 bless [--dir DIR] pack <PATH> -o <FILE> [CHECKS]
 #+end_example
 
@@ -31,6 +31,7 @@ or unknown fields, trailing content and a symlink in place of the file.
   "split": true,
   "no_timestamp": false,
   "rotate_bytes": 67108864,
+  "export_run_uuid": false,
   "term_grace_secs": 30,
   "scrub_env": ["BUILD_PASSWORD"],
   "redact_env": ["BUILD_TOKEN"]
@@ -40,7 +41,7 @@ or unknown fields, trailing content and a symlink in place of the file.
 These are all the supported keys. Omit any key to use the usual default.
 Values supplied for =label=, =dir=, =cwd=, =format=, =rotate_bytes= and
 =term_grace_secs= on the command line take precedence. Either source can
-enable =split= or =no_timestamp=. Both lists of variable names apply.
+enable =split=, =no_timestamp= or =export_run_uuid=. Both lists of variable names apply.
 The program and its arguments come from the command line.
 
 ** =--cwd DIR=
@@ -69,6 +70,14 @@ Default: =default_label=
 Directory for default ={label}_{uuid}.log.gz= files when wrapping a
 command (created if missing, ignored when =-o= is set) and target
 directory for =ls=, =show=, =fetch=, =verify= and =pack=.
+
+** =--export-run-uuid=
+
+Pass the run's UUIDv4 to the child as =BLESS_RUN_UUID=, replacing
+any inherited value. By default the child inherits its usual
+environment. The option requires a child and conflicts with removing
+or redacting that variable. An environment value can help find
+a receipt. Use an independent check to authenticate the run.
 
 ** =--receipt <PATH>=
 
@@ -228,6 +237,30 @@ peak resident memory in KiB, child exit and signal information, and a
 =logs= array. Each array entry contains =name=, =stream=, =size_bytes= and
 =sha256=. Unavailable optional values are null. The command omits arguments,
 hostnames and the list of allocated nodes.
+
+Pass =--otlp= to =verify= for one [[https://opentelemetry.io/docs/specs/otlp/][OTLP/HTTP]] JSON request on stdout.
+Choose one of =--otlp= and =--json=. A successful verification emits
+one =bless.run.finished= record with the saved completion time.
+The scope is =bless.verify= and the service name is =bless=.
+
+| Attribute | Value |
+|-----------+-------|
+| =bless.run.id= | UUID in the receipt |
+| =bless.receipt.sha256= | Lower-case digest of the binary receipt |
+| =log.record.uid= | =bless.run.finished:= followed by that digest |
+| =process.exit.code= | Child exit code |
+| =bless.run.signal= | Recorded signal number, when available |
+| =bless.run.duration_ms= | Elapsed milliseconds |
+| =bless.log.count= | Number of checked log files, including parts |
+| =bless.slurm.job.id=, =bless.slurm.array.job.id=, =bless.slurm.array.task.id= | Decimal scheduler IDs when present |
+| =bless.slurm.step.id= | A decimal ID, =batch=, =extern= or =interactive= |
+
+The record uses INFO (9) for a successful command and ERROR (17)
+for a nonzero exit or signal. The verifier omits command text,
+paths, labels, hosts, partitions and raw lines. The event uses
+the scheduler fields saved at capture. The collector can add its
+own observation time. The [[https://opentelemetry.io/docs/specs/semconv/registry/attributes/log/][record UID convention]] is in development.
+The =bless.*= attributes belong to this application.
 
 =pack= writes a new gzip-compressed tar archive. It uses only the original
 binary receipt and the verified gzip files. Each member has a single

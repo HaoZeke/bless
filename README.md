@@ -134,6 +134,24 @@ the receipt includes arguments and host details. The
 [transfer guide](docs/orgmode/howto/verify-a-run.org) covers array jobs,
 moved logs and the limits of a digest check.
 
+### Match a warning to a run
+
+Use `--export-run-uuid` to pass a fresh `BLESS_RUN_UUID` to the child.
+A program can attach it to a journal or syslog message while the job
+runs. After the command exits, check the receipt and logs before
+exporting one [OpenTelemetry log event](https://opentelemetry.io/docs/specs/otel/logs/data-model/).
+
+```bash
+run=$(mktemp -d)
+bless --export-run-uuid --dir "$run" --receipt "$run/run.bin" -- ./solver
+bless verify "$run/run.bin" --otlp
+```
+
+The last command writes an OTLP/HTTP JSON request to stdout. It opens
+no network connection. A retry gets its own UUID. Exporting the same
+receipt again preserves the event ID. Check the expected job, UUID
+and receipt digest independently before relying on a match.
+
 ### Query stored runs
 
 List gzip files in the current directory (or `--dir DIR`) whose names look like

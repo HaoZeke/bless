@@ -47,6 +47,42 @@ from the process that captured it. Check any signature and the identity of
 the signer independently. A digest taken from the same untrusted directory
 cannot authenticate the run.
 
+* Join a warning to a completed run
+
+A batch step can run the same command several times. Give each attempt
+a fresh directory and ask Bless to pass the run UUID to the child.
+
+#+begin_src bash
+attempt=$(mktemp -d)
+bless --export-run-uuid --dir "$attempt" --receipt "$attempt/run.bin" -- \
+  sh -c 'printf "run %s\n" "$BLESS_RUN_UUID"'
+bless verify "$attempt/run.bin" --otlp
+#+end_src
+
+For example, a version of =eb-keep-logs= that supports the variable
+includes it as =runUuid= in RFC 5424 structured data and as
+=BLESS_RUN_UUID= in the native journal on a retention warning.
+Some rsyslog parsers return =runuuid= in lower case. Match that field
+to the =bless.run.id= attribute in the completed event. Check the
+keeper's file count separately from =process.exit.code=. A successful
+copy of a log from a failed build still leaves a failed build.
+
+For an independently checked run, get the expected values from a
+trusted record. Verify its signature and the intended signer separately.
+
+#+begin_src bash
+bless verify "$attempt/run.bin" --run-uuid "$RUN_UUID" \
+  --receipt-sha256 "$RECEIPT_SHA256" --job-id "$JOB_ID" --otlp
+#+end_src
+
+Read one JSON request from stdout only on a successful check. A
+mismatch or missing file leaves stdout empty. An exporter can send
+the request to the collector's =/v1/logs= endpoint with content type
+=application/json=. Follow the [[https://opentelemetry.io/docs/specs/otlp/][OTLP response rules]].
+A response with partial success stops retries of that request. Keep
+the original receipt private. The event gives an operator a way to
+find it and carries no signature of its own.
+
 * Transfer the run
 
 This example uses a fresh archive name and extracts the archive created by

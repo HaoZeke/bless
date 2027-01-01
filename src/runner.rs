@@ -217,7 +217,7 @@ pub async fn run_command_with_options(
     args: &[String],
     opts: &RunOptions,
 ) -> Result<RunResult, BlessError> {
-    run_in_directory(command, args, opts, None).await
+    run_in_directory(command, args, opts, None, None).await
 }
 
 pub(crate) async fn run_in_directory(
@@ -225,6 +225,7 @@ pub(crate) async fn run_in_directory(
     args: &[String],
     opts: &RunOptions,
     cwd: Option<&std::path::Path>,
+    exported_run_uuid: Option<&str>,
 ) -> Result<RunResult, BlessError> {
     let scrubbed = normalize_scrub_env(&opts.scrub_env)?;
 
@@ -240,6 +241,9 @@ pub(crate) async fn run_in_directory(
     let mut cmd = Command::new(command);
     if let Some(cwd) = cwd {
         cmd.current_dir(cwd);
+    }
+    if let Some(id) = exported_run_uuid {
+        cmd.env("BLESS_RUN_UUID", id);
     }
     cmd.args(args)
         .stdout(Stdio::piped())

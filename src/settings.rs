@@ -19,6 +19,7 @@ struct Settings {
     dir: Option<PathBuf>,
     cwd: Option<PathBuf>,
     split: bool,
+    export_run_uuid: bool,
     no_timestamp: bool,
     format: Option<OutputFormat>,
     rotate_bytes: Option<NonZeroU64>,
@@ -64,6 +65,7 @@ pub(crate) fn parse() -> Result<Cli, BlessError> {
     cli.cwd = cli.cwd.or(settings.cwd);
     cli.rotate_bytes = cli.rotate_bytes.or(settings.rotate_bytes);
     cli.split |= settings.split;
+    cli.export_run_uuid |= settings.export_run_uuid;
     cli.no_timestamp |= settings.no_timestamp;
     // Keep protections from both sources. The runner validates and deduplicates
     // the names before the child starts.

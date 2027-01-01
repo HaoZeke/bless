@@ -240,6 +240,7 @@ pub(crate) fn verify(
     input: &ReceiptFiles,
     dir: Option<&Path>,
     json: bool,
+    otlp: bool,
 ) -> Result<(), BlessError> {
     let inventory = load(input)?;
     let dir = dir.unwrap_or_else(|| safe_fs::parent_dir(&input.path));
@@ -247,6 +248,9 @@ pub(crate) fn verify(
         io::copy(reader, &mut io::sink())?;
         Ok(())
     })?;
+    if otlp {
+        return crate::otlp::write(&inventory.receipt, &inventory.digest);
+    }
     inventory.print(json);
     Ok(())
 }
