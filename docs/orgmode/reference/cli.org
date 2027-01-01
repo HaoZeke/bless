@@ -148,9 +148,10 @@ variable from the child instead.
 
 ** =--term-grace-secs <SECS>=
 
-Seconds to wait after forwarding =SIGTERM= to the command before escalating
-to =SIGKILL=. Default: =10=. After child exit,
-=bless= drains remaining pipes, finalizes gzip trailers, writes any
+Seconds the command has to end after =bless= forwards a =SIGTERM= or
+=SIGINT= to it. =SIGKILL= ends it after that. Default: =10=. A further signal
+goes on to the command too, and the time still counts from the first one.
+After child exit, =bless= drains remaining pipes, finalizes gzip trailers, writes any
 =--receipt=, and exits with the child status.
 
 ** =--no-timestamp=
