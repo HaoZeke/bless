@@ -194,6 +194,9 @@ pub(crate) enum QueryCommand {
         /// Print a compact JSON summary without the command or host
         #[arg(long)]
         json: bool,
+        /// Write one OTLP JSON log request after verifying the receipt and every log
+        #[arg(long, conflicts_with = "json")]
+        otlp: bool,
     },
     /// Decode and inspect a Cap'n Proto RunReceipt file
     Receipt {

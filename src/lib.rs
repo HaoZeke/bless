@@ -40,6 +40,7 @@ pub(crate) mod cli;
 pub(crate) mod db;
 pub mod error;
 pub(crate) mod logger;
+pub(crate) mod otlp;
 pub(crate) mod query;
 pub(crate) mod receipt;
 pub mod runner;
