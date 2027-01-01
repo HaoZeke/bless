@@ -33,11 +33,16 @@ pub(crate) fn parse() -> Result<Cli, BlessError> {
     let mut cli = Cli::from_arg_matches(&matches).unwrap_or_else(|error| error.exit());
     // Global arguments supplied before the subcommand reach its matches
     // after clap has evaluated the subcommand's declared conflicts.
-    if cli.dir.is_some() && matches!(cli.query, Some(QueryCommand::Verify { archive: true, .. })) {
+    let fixed_dir = match cli.query {
+        Some(QueryCommand::Verify { archive: true, .. }) => Some("--archive"),
+        Some(QueryCommand::Verify { ro_crate: true, .. }) => Some("--ro-crate"),
+        _ => None,
+    };
+    if let (Some(option), true) = (fixed_dir, cli.dir.is_some()) {
         Cli::command()
             .error(
                 clap::error::ErrorKind::ArgumentConflict,
-                "--dir cannot be combined with verify --archive",
+                format!("--dir cannot be combined with verify {option}"),
             )
             .exit();
     }

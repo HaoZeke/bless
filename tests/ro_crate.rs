@@ -194,14 +194,9 @@ fn a_crate_describes_the_directory_of_the_receipt() {
         &["verify", "run.bin", "--ro-crate", "--otlp"],
         &["verify", "run.bin", "--ro-crate", "--archive"],
         &["verify", "run.bin", "--ro-crate", "--dir", "logs"],
+        &["--dir", "logs", "verify", "run.bin", "--ro-crate"],
         &["verify", "run.bin", "--license", "MIT"],
     ] {
         assert_eq!(bless(tmp.path(), args).status.code(), Some(2), "{args:?}");
-    }
-    for view in ["--ro-crate", "--archive"] {
-        let out = bless(tmp.path(), &["--dir", "logs", "verify", "run.bin", view]);
-        let stderr = String::from_utf8_lossy(&out.stderr);
-        assert_eq!(out.status.code(), Some(1), "{stderr}");
-        assert!(stderr.contains("--dir does not go with"), "{stderr}");
     }
 }
