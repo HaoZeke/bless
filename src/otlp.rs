@@ -99,8 +99,16 @@ mod tests {
     #[test]
     fn only_representable_run_times_map_to_otlp() {
         assert_eq!(timestamp("1970-01-01T00:00:00.000000001Z").unwrap(), 1);
-        assert_eq!(timestamp("1970-01-01T01:00:01+01:00").unwrap(), 1_000_000_000);
-        for end in ["invalid", "1969-12-31T23:59:59Z", "1970-01-01T00:00:00Z", "3000-01-01T00:00:00Z"] {
+        assert_eq!(
+            timestamp("1970-01-01T01:00:01+01:00").unwrap(),
+            1_000_000_000
+        );
+        for end in [
+            "invalid",
+            "1969-12-31T23:59:59Z",
+            "1970-01-01T00:00:00Z",
+            "3000-01-01T00:00:00Z",
+        ] {
             assert!(timestamp(end).is_err());
         }
     }
