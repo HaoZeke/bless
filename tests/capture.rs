@@ -338,3 +338,39 @@ fn an_offline_bundle_contains_only_pinned_files_and_can_be_rechecked() {
     reject(&pack("broken.tar.gz"));
     assert!(!dir.join("broken.tar.gz").exists());
 }
+
+#[test]
+fn cli_diagnostics_keep_argv_in_the_private_receipt_only() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path();
+    let out = bless(dir)
+        .args(["--receipt", "run.bin", "-o", "run.gz", "--", "true", "argument-only-marker"])
+        .output()
+        .unwrap();
+    success(&out);
+    assert!(!String::from_utf8_lossy(&out.stdout).contains("argument-only-marker"));
+    let result = bless(dir).args(["receipt", "run.bin", "--json"]).output().unwrap();
+    success(&result);
+    let receipt: serde_json::Value = serde_json::from_slice(&result.stdout).unwrap();
+    assert_eq!(receipt["args"][0], "argument-only-marker");
+    let result = verify(dir, &[]);
+    success(&result);
+    assert!(!String::from_utf8_lossy(&result.stdout).contains("argument-only-marker"));
+}
+
+#[test]
+fn a_line_at_the_limit_allows_crlf_and_a_final_unterminated_line() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path();
+    let out = capture(
+        dir,
+        &["-o", "run.gz"],
+        "head -c 1048576 /dev/zero | tr '\\000' x; printf '\\r\\nkept'",
+    );
+    success(&out);
+    let text = String::from_utf8(out.stdout).unwrap();
+    assert!(text.contains(&"x".repeat(1048576)));
+    assert!(!text.contains('\r'));
+    assert!(text.contains("kept"));
+    success(&verify(dir, &[]));
+}
