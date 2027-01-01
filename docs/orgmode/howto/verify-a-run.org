@@ -133,6 +133,24 @@ When the logs and the receipt live in different directories, give
 recorded path to another directory. A missing log, a duplicate basename,
 a symlink in place of a file or a changed digest fails the check.
 
+* Describe a run for a research archive
+
+[[https://www.researchobject.org/ro-crate/][RO-Crate]] is the metadata format that many research archives read. Write the
+metadata file into the directory of the run:
+
+#+begin_src bash
+cd "$run"
+bless verify run.bin --ro-crate \
+  --license https://spdx.org/licenses/CC-BY-4.0 > ro-crate-metadata.json
+#+end_src
+
+Bless knows the run and its logs. Add who ran it under =agent= of the
+=CreateAction=, and the files that the program read and wrote under =object= and
+=result=. Arguments can name private paths, so read the file before you publish
+it. Leave the receipt out of a public archive: it has the host, the job and your
+notes. The metadata has its digest, so you can still show that the two belong
+together.
+
 * Keep a long run manageable
 
 #+begin_src bash

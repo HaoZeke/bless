@@ -4,6 +4,9 @@ use clap::{Parser, Subcommand, ValueEnum};
 
 use crate::annotations::Inputs;
 
+/// The label of a run that got none.
+pub(crate) const DEFAULT_LABEL: &str = "default_label";
+
 #[derive(Debug, Clone, ValueEnum, Default, serde::Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub(crate) enum OutputFormat {
@@ -29,7 +32,7 @@ pub(crate) struct Cli {
     pub cwd: Option<PathBuf>,
 
     /// Label for the run
-    #[arg(long, default_value = "default_label")]
+    #[arg(long, default_value = DEFAULT_LABEL)]
     pub label: String,
 
     /// Directory for default gzip logs and query subcommands (ls, show, fetch)
@@ -205,6 +208,12 @@ pub(crate) enum QueryCommand {
         /// Write one OTLP JSON log request after verifying the receipt and every log
         #[arg(long, conflicts_with = "json")]
         otlp: bool,
+        /// Write RO-Crate metadata of the run after verifying the receipt and every log
+        #[arg(long, conflicts_with_all = ["json", "otlp", "archive", "dir"])]
+        ro_crate: bool,
+        /// License of the crate: a URL, or a sentence on how the run may be used
+        #[arg(long, value_name = "URL|TEXT", requires = "ro_crate")]
+        license: Option<String>,
     },
     /// Decode and inspect a Cap'n Proto RunReceipt file
     Receipt {
