@@ -49,10 +49,7 @@ fn verifies_a_failed_child_and_detects_a_same_size_edit() {
     let dir = tmp.path();
     let out = capture(dir, &["-o", "run.gz"], "echo content; exit 7");
     assert_eq!(out.status.code(), Some(7));
-    let digest = format!(
-        "{:x}",
-        Sha256::digest(fs::read(dir.join("run.bin")).unwrap())
-    );
+    let digest = hex::encode(Sha256::digest(fs::read(dir.join("run.bin")).unwrap()));
     let out = verify(dir, &["--receipt-sha256", &digest, "--job-id", "4123"]);
     success(&out);
     let row: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
@@ -373,7 +370,7 @@ fn an_offline_bundle_contains_only_pinned_files_and_can_be_rechecked() {
         "echo hello; echo world >&2",
     ));
     let bytes = fs::read(dir.join("run.bin")).unwrap();
-    let digest = format!("{:x}", Sha256::digest(&bytes));
+    let digest = hex::encode(Sha256::digest(&bytes));
     fs::write(dir.join("unrelated"), b"other").unwrap();
     let pack = |name: &str| {
         bless(dir)
