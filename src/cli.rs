@@ -115,7 +115,7 @@ pub(crate) struct Cli {
     #[arg(long, requires = "remote")]
     pub local: bool,
 
-    /// Query stored runs (`ls`, `show`, `fetch`, `receipt`, `verify`) instead of wrapping a command
+    /// Query stored runs (`ls`, `show`, `fetch`, `receipt`, `verify`, `pack`) instead of wrapping a command
     #[command(subcommand)]
     pub query: Option<QueryCommand>,
 
@@ -128,6 +128,18 @@ pub(crate) struct Cli {
     #[cfg(not(feature = "serve"))]
     #[arg(required = true, last = true, num_args = 1..)]
     pub command: Vec<String>,
+}
+
+#[derive(clap::Args, Debug, Clone, PartialEq, Eq)]
+pub(crate) struct ReceiptFiles {
+    /// Binary receipt file. Logs are read beside it or under --dir
+    pub path: PathBuf,
+    /// Require the exact Slurm job ID
+    #[arg(long)]
+    pub job_id: Option<String>,
+    /// Require this externally recorded SHA-256 of the binary receipt
+    #[arg(long, value_name = "HEX")]
+    pub receipt_sha256: Option<String>,
 }
 
 /// Inspect gzip runs or Cap'n Proto receipts, or MongoDB with `--use-mongodb`.
@@ -151,16 +163,18 @@ pub(crate) enum QueryCommand {
         #[arg(short, long)]
         output: Option<String>,
     },
+    /// Export a binary receipt and its verified logs to a new tar.gz file
+    Pack {
+        #[command(flatten)]
+        input: ReceiptFiles,
+        /// Destination archive
+        #[arg(short, long, value_name = "FILE")]
+        output: PathBuf,
+    },
     /// Check local log sizes and SHA-256 hashes against a binary receipt
     Verify {
-        /// Receipt file. Logs are read beside it or under --dir
-        path: PathBuf,
-        /// Require the exact Slurm job ID
-        #[arg(long)]
-        job_id: Option<String>,
-        /// Require this externally recorded SHA-256 of the binary receipt
-        #[arg(long, value_name = "HEX")]
-        receipt_sha256: Option<String>,
+        #[command(flatten)]
+        input: ReceiptFiles,
         /// Print a compact JSON summary without the command or host
         #[arg(long)]
         json: bool,

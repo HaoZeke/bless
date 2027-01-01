@@ -220,7 +220,7 @@ pub fn hash_gzip_artifacts(files: &[GzipFile]) -> Result<Vec<LogArtifact>, Bless
     Ok(artifacts)
 }
 
-pub(crate) fn sha256_file_nofollow(path: &Path) -> Result<(u64, [u8; 32]), BlessError> {
+fn sha256_file_nofollow(path: &Path) -> Result<(u64, [u8; 32]), BlessError> {
     let mut file = safe_fs::open_read_nofollow(path)?;
     let mut hasher = Sha256::new();
     let mut buf = vec![0u8; HASH_BUF_LEN];

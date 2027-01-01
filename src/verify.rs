@@ -4,20 +4,23 @@
 //! alone establishes consistency, without authenticating the issuer.
 
 use std::collections::HashSet;
+use std::io::{self, Read};
 use std::path::Path;
 
 use sha2::{Digest, Sha256};
 
+use crate::cli::ReceiptFiles;
 use crate::error::BlessError;
 use crate::receipt::{self, hex_sha256, RunReceipt, StreamKind};
 use crate::safe_fs;
 
-pub(crate) struct CheckedRun {
+struct Inventory {
+    bytes: Vec<u8>,
     receipt: RunReceipt,
     digest: String,
 }
 
-impl CheckedRun {
+impl Inventory {
     fn job_id(&self) -> Option<&str> {
         self.receipt
             .slurm
@@ -26,7 +29,7 @@ impl CheckedRun {
             .filter(|id| !id.is_empty())
     }
 
-    pub(crate) fn print(&self, json: bool) {
+    fn print(&self, json: bool) {
         if json {
             let logs: Vec<_> = self
                 .receipt
@@ -83,19 +86,18 @@ fn local_name(path: &str) -> Result<&str, BlessError> {
     Ok(name)
 }
 
-pub(crate) fn check(
-    path: &Path,
-    dir: Option<&Path>,
-    job_id: Option<&str>,
-    expected: Option<&str>,
-) -> Result<CheckedRun, BlessError> {
+fn load(input: &ReceiptFiles) -> Result<Inventory, BlessError> {
+    let path = &input.path;
+    let expected = input.receipt_sha256.as_deref();
+    let job_id = input.job_id.as_deref();
     let bytes = safe_fs::read_bounded_nofollow(path, receipt::MAX_RECEIPT_BYTES)?;
     let digest = hex_sha256(&Sha256::digest(&bytes).into());
     if expected.is_some_and(|pin| !digest.eq_ignore_ascii_case(pin)) {
         return Err(BlessError::Config("receipt SHA-256 mismatch".into()));
     }
-    let mut run = CheckedRun {
+    let mut run = Inventory {
         receipt: receipt::decode_receipt(&bytes)?,
+        bytes,
         digest,
     };
     if job_id.is_some() && run.job_id() != job_id {
@@ -104,7 +106,6 @@ pub(crate) fn check(
     if run.job_id().is_some_and(|id| id.chars().any(char::is_control)) {
         return Err(BlessError::Config("invalid Slurm job ID".into()));
     }
-    let dir = dir.or_else(|| path.parent()).unwrap_or(Path::new("."));
     let mut seen = HashSet::new();
     let mut streams: [Option<(String, usize)>; 3] = [None, None, None];
     for log in &mut run.receipt.logs {
@@ -132,14 +133,104 @@ pub(crate) fn check(
             "expected a combined log or a pair of split logs".into(),
         ));
     }
-    for log in &run.receipt.logs {
-        let (size, hash) = receipt::sha256_file_nofollow(&dir.join(&log.path))?;
-        if size != log.size_bytes || hash != log.sha256 {
-            return Err(BlessError::Config(format!(
-                "size or SHA-256 mismatch for {}",
-                log.path
-            )));
-        }
-    }
     Ok(run)
+}
+
+struct DigestReader<R> {
+    reader: R,
+    hash: Sha256,
+    size: u64,
+}
+
+impl<R: Read> Read for DigestReader<R> {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        let n = self.reader.read(buf)?;
+        self.hash.update(&buf[..n]);
+        self.size += n as u64;
+        Ok(n)
+    }
+}
+
+fn header(size: u64) -> tar::Header {
+    let mut header = tar::Header::new_gnu();
+    header.set_entry_type(tar::EntryType::Regular);
+    header.set_mode(0o600);
+    header.set_uid(0);
+    header.set_gid(0);
+    header.set_mtime(0);
+    header.set_size(size);
+    header
+}
+
+impl Inventory {
+    /// Read only the named files, once each. For export, hash the same stream
+    /// the tar writer receives. A changed file invalidates the temporary archive.
+    fn visit_logs(
+        &self,
+        dir: &Path,
+        mut consume: impl FnMut(&receipt::LogArtifact, &mut dyn Read) -> io::Result<()>,
+    ) -> io::Result<()> {
+        for log in &self.receipt.logs {
+            let file = safe_fs::open_read_nofollow(&dir.join(&log.path))?;
+            let mismatch = || io::Error::new(
+                io::ErrorKind::InvalidData,
+                format!("size or SHA-256 mismatch for {}", log.path),
+            );
+            if file.metadata()?.len() != log.size_bytes {
+                return Err(mismatch());
+            }
+            let mut reader = DigestReader {
+                reader: file.take(log.size_bytes.saturating_add(1)),
+                hash: Sha256::new(),
+                size: 0,
+            };
+            consume(log, &mut reader)?;
+            let digest: [u8; 32] = reader.hash.finalize().into();
+            if reader.size != log.size_bytes || digest != log.sha256 {
+                return Err(mismatch());
+            }
+        }
+        Ok(())
+    }
+}
+
+pub(crate) fn verify(input: &ReceiptFiles, dir: Option<&Path>, json: bool) -> Result<(), BlessError> {
+    let inventory = load(input)?;
+    let dir = dir.unwrap_or_else(|| safe_fs::parent_dir(&input.path));
+    inventory.visit_logs(dir, |_, reader| {
+        io::copy(reader, &mut io::sink())?;
+        Ok(())
+    })?;
+    inventory.print(json);
+    Ok(())
+}
+
+pub(crate) fn pack(
+    input: &ReceiptFiles,
+    dir: Option<&Path>,
+    dest: &Path,
+) -> Result<(), BlessError> {
+    let inventory = load(input)?;
+    let dir = dir.unwrap_or_else(|| safe_fs::parent_dir(&input.path));
+    let name = input.path.file_name().and_then(|s| s.to_str())
+        .ok_or_else(|| BlessError::Config("expected a UTF-8 receipt filename".into()))?;
+    local_name(name)?;
+    if inventory.receipt.logs.iter().any(|log| log.path == name) {
+        return Err(BlessError::Config("receipt and log have the same filename".into()));
+    }
+    if dest == Path::new("-") {
+        return Err(BlessError::Config("pack requires an output file".into()));
+    }
+    safe_fs::publish_new(dest, |file| {
+        let gzip = flate2::write::GzEncoder::new(file, flate2::Compression::fast());
+        let mut archive = tar::Builder::new(gzip);
+        let bytes = &inventory.bytes;
+        archive.append_data(&mut header(bytes.len() as u64), name, bytes.as_slice())?;
+        inventory.visit_logs(dir, |log, reader| {
+            archive.append_data(&mut header(log.size_bytes), &log.path, reader)
+        })?;
+        archive.into_inner()?.finish()?;
+        Ok(())
+    })?;
+    Ok(())
 }
