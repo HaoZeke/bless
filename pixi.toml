@@ -21,7 +21,7 @@ emacs = ">=30"
 python = ">=3.12"
 
 [feature.docs.pypi-dependencies]
-meerkat-stats = { git = "https://github.com/TurtleTech-ehf/meerkat", tag = "v0.10.0", extras = ["site"] }
+meerkat-stats = { git = "https://github.com/TurtleTech-ehf/meerkat", tag = "v0.13.0", extras = ["site"] }
 
 [feature.docs.tasks]
 docbld = "sphinx-build -W --keep-going docs/source docs/build"

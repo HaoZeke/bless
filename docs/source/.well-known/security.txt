@@ -1,0 +1,16 @@
+-----BEGIN PGP SIGNED MESSAGE-----
+Hash: SHA512
+
+Contact: mailto:rgoswami@ieee.org
+Expires: 2027-12-31T23:59:59Z
+Encryption: openpgp4fpr:74b1f67d8e43a94a755407689ccce36402cb49a6
+Preferred-Languages: en
+Canonical: https://bless.rgoswami.me/.well-known/security.txt
+
+-----BEGIN PGP SIGNATURE-----
+
+iHUEARYKAB0WIQTLWnIjE7Jxfx+YNxaG0nKo6W94UwUCazdOEQAKCRCG0nKo6W94
+Uy2nAP90Pge1wwjZ+wWVJSL4q5mZublGox+K9G6m5NffN83rigEAhGVPXh9Jbetm
++NLXdChfG8VR/NCayHYwo7DAY6IINwg=
+=ALb2
+-----END PGP SIGNATURE-----
