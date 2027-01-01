@@ -90,7 +90,7 @@ pub(crate) fn check(
     expected: Option<&str>,
 ) -> Result<CheckedRun, BlessError> {
     let bytes = safe_fs::read_bounded_nofollow(path, receipt::MAX_RECEIPT_BYTES)?;
-    let digest = format!("{:x}", Sha256::digest(&bytes));
+    let digest = hex_sha256(&Sha256::digest(&bytes).into());
     if expected.is_some_and(|pin| !digest.eq_ignore_ascii_case(pin)) {
         return Err(BlessError::Config("receipt SHA-256 mismatch".into()));
     }
