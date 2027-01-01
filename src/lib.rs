@@ -153,6 +153,19 @@ async fn run_parsed(cli: Cli) -> Result<ExitCode, BlessError> {
 }
 
 async fn run_async(cli: Cli) -> Result<ExitCode, BlessError> {
+    if cli.export_run_uuid {
+        if cli.query.is_some()
+            || cli.scrub_env.iter().chain(&cli.redact_env).any(|v| v == "BLESS_RUN_UUID")
+        {
+            return Err(BlessError::Config(
+                "--export-run-uuid needs a child and conflicts with masking or removing BLESS_RUN_UUID".into(),
+            ));
+        }
+        #[cfg(feature = "serve")]
+        if cli.serve.is_some() {
+            return Err(BlessError::Config("--export-run-uuid needs a child".into()));
+        }
+    }
     if cli.rotate_bytes.is_some() {
         if cli.query.is_some() || cli.gzip_output() == Some("-") {
             return Err(BlessError::Config(
@@ -334,7 +347,8 @@ async fn run_local(
 
     let start_time = SystemTime::now();
     let start_instant = Instant::now();
-    let run_result = match run_in_directory(command, args, &run_opts, cli.cwd.as_deref()).await {
+    let exported = cli.export_run_uuid.then_some(run_uuid);
+    let run_result = match run_in_directory(command, args, &run_opts, cli.cwd.as_deref(), exported).await {
         Ok(res) => {
             if !res.status.success() {
                 error!(

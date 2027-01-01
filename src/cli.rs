@@ -38,6 +38,10 @@ pub(crate) struct Cli {
     #[arg(long, value_name = "PATH")]
     pub receipt: Option<PathBuf>,
 
+    /// Pass this run's UUID to the child as BLESS_RUN_UUID
+    #[arg(long)]
+    pub export_run_uuid: bool,
+
     /// Remove an environment variable from the wrapped child process (repeatable)
     #[arg(long = "scrub-env", value_name = "VAR")]
     pub scrub_env: Vec<String>,
