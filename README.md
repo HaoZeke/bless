@@ -176,7 +176,8 @@ and receipt digest independently before relying on a match.
 
 ```bash
 cd "$run"
-bless verify run.bin --ro-crate > ro-crate-metadata.json
+bless verify run.bin --ro-crate --software-url https://github.com/example/solver \
+  --software-version 1.4.2 > ro-crate-metadata.json
 ```
 
 This makes the directory a [Process Run Crate](https://w3id.org/ro/wfrun/process/0.6)

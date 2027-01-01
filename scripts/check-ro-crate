@@ -16,9 +16,10 @@ for status in 0 3; do
   cd "$work/$status"
   "$bless" --label 'two words' --split --receipt run.bin -- sh -c "echo out; exit $status" ||
     test "$?" = "$status"
-  "$bless" verify run.bin --ro-crate --license https://spdx.org/licenses/MIT >ro-crate-metadata.json
+  "$bless" verify run.bin --ro-crate --software-url https://example.org/solver \
+    --software-version 1.4.2 --license https://spdx.org/licenses/MIT >ro-crate-metadata.json
   # The receipt is private and no part of the crate.
   mv run.bin ..
-  "${validator[@]}" -y validate --no-paging --profile-identifier process-run-crate-0.6 \
-    --requirement-severity REQUIRED .
+  "${validator[@]}" -y validate --verbose --no-paging --requirement-severity REQUIRED \
+    --profile-identifier process-run-crate-0.6 .
 done

@@ -14,6 +14,7 @@ use sha2::{Digest, Sha256};
 use crate::cli::ReceiptFiles;
 use crate::error::BlessError;
 use crate::receipt::{self, hex_sha256, RunReceipt, StreamKind};
+use crate::ro_crate::{self, Claims};
 use crate::safe_fs;
 
 /// What `verify` prints about a run that passed every check.
@@ -21,8 +22,7 @@ pub(crate) enum View<'a> {
     Lines,
     Json,
     Otlp,
-    /// With the license of the crate.
-    RoCrate(Option<&'a str>),
+    RoCrate(Claims<'a>),
 }
 
 struct Inventory {
@@ -287,10 +287,10 @@ pub(crate) fn verify(
         View::Lines => inventory.print(false),
         View::Json => inventory.print(true),
         View::Otlp => crate::otlp::write(&inventory.receipt, &inventory.digest)?,
-        View::RoCrate(license) => {
+        View::RoCrate(claims) => {
             let now = jiff::Timestamp::now();
             let crate_json =
-                crate::ro_crate::metadata(&inventory.receipt, &inventory.digest, license, now)?;
+                ro_crate::metadata(&inventory.receipt, &inventory.digest, claims, now)?;
             let text = serde_json::to_string_pretty(&crate_json).map_err(io::Error::other)?;
             println!("{text}");
         }

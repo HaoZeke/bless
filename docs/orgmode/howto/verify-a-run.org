@@ -141,6 +141,8 @@ metadata file into the directory of the run:
 #+begin_src bash
 cd "$run"
 bless verify run.bin --ro-crate \
+  --software-url https://github.com/example/solver \
+  --software-version "$(./solver --version)" \
   --license https://spdx.org/licenses/CC-BY-4.0 > ro-crate-metadata.json
 #+end_src
 

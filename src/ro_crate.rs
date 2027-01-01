@@ -21,15 +21,27 @@ const TERMS: &str = "https://w3id.org/ro/terms/workflow-run/context";
 /// A crate has to say how it may be used.
 const NO_LICENSE: &str = "No license is stated for this run.";
 
+/// What a crate says and a receipt does not know.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Claims<'a> {
+    /// Home page, documentation or source of the program.
+    pub software_url: &'a str,
+    pub software_version: &'a str,
+    /// The URL of a license, or a sentence on how the run may be used.
+    pub license: Option<&'a str>,
+}
+
 /// The content of `ro-crate-metadata.json` for the directory of the logs.
-/// `digest` is the SHA-256 of the receipt. A `license` that is a URL becomes
-/// an entity of its own.
+/// `digest` is the SHA-256 of the receipt.
 pub(crate) fn metadata(
     run: &RunReceipt,
     digest: &str,
-    license: Option<&str>,
+    claims: Claims<'_>,
     published: jiff::Timestamp,
 ) -> Result<Value, BlessError> {
+    if !is_url(claims.software_url) {
+        return Err(BlessError::Config("--software-url is not a URL".into()));
+    }
     let program = Path::new(&run.command)
         .file_name()
         .and_then(|name| name.to_str())
@@ -47,7 +59,6 @@ pub(crate) fn metadata(
     let status = if failed { "Failed" } else { "Completed" };
 
     let run_id = format!("urn:uuid:{}", run.run_uuid);
-    let tool_id = format!("#{}", uri(program));
     let receipt_id = format!("{run_id}#receipt");
     let logs: Vec<Value> = run.logs.iter().map(|log| id(&uri(&log.path))).collect();
 
@@ -60,7 +71,7 @@ pub(crate) fn metadata(
             "One run of {program}, recorded by bless: {start} to {end}, {outcome}."
         ),
         "datePublished": published.strftime("%Y-%m-%d").to_string(),
-        "license": license.unwrap_or(NO_LICENSE),
+        "license": claims.license.unwrap_or(NO_LICENSE),
         "hasPart": logs,
         "mentions": id(&run_id),
     });
@@ -71,9 +82,9 @@ pub(crate) fn metadata(
         "description": command_line(&run.command, &run.args),
         "startTime": start,
         "endTime": end,
-        "instrument": id(&tool_id),
+        "instrument": id(claims.software_url),
         "result": logs,
-        "actionStatus": id(&format!("http://schema.org/{status}ActionStatus")),
+        "actionStatus": format!("http://schema.org/{status}ActionStatus"),
         "identifier": id(&receipt_id),
     });
     if failed {
@@ -85,7 +96,7 @@ pub(crate) fn metadata(
         "name": "SHA-256 of the bless receipt",
         "value": digest,
     })];
-    if let Some(url) = license.filter(|text| is_url(text)) {
+    if let Some(url) = claims.license.filter(|text| is_url(text)) {
         root["license"] = id(url);
         notes.push(json!({
             "@id": url,
@@ -113,20 +124,23 @@ pub(crate) fn metadata(
     });
     let profile = json!({
         "@id": PROFILE,
-        "@type": "CreativeWork",
+        "@type": ["CreativeWork", "Profile"],
         "name": "Process Run Crate",
         "version": "0.6",
     });
     let tool = json!({
-        "@id": tool_id,
+        "@id": claims.software_url,
         "@type": "SoftwareApplication",
         "name": program,
+        "url": claims.software_url,
+        "version": claims.software_version,
     });
     let files = run.logs.iter().map(|log| {
         json!({
             "@id": uri(&log.path),
             "@type": "File",
             "name": log_title(&run.logs, log),
+            "description": "Log of the run, with the time of each line.",
             "encodingFormat": "application/gzip",
             "contentSize": log.size_bytes.to_string(),
             "sha256": hex_sha256(&log.sha256),

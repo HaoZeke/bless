@@ -11,7 +11,7 @@ bless [--dir DIR] show <id>
 bless [--dir DIR] fetch <id> [-o PATH]
 bless receipt <PATH> [--json | --annotations]
 bless [--dir DIR] verify <PATH> [--json | --otlp] [CHECKS]
-bless verify <PATH> --ro-crate [--license URL|TEXT] [CHECKS]
+bless verify <PATH> --ro-crate --software-url URL --software-version VERSION [--license URL|TEXT] [CHECKS]
 bless verify --archive <FILE> [--json | --otlp] [CHECKS]
 bless [--dir DIR] pack <PATH> -o <FILE> [CHECKS]
 #+end_example
@@ -309,6 +309,8 @@ Pass =--ro-crate= to =verify= for the content of =ro-crate-metadata.json=, which
 makes the directory of the receipt a [[https://w3id.org/ro/wfrun/process/0.6][Process Run Crate]] 0.6. It has:
 
 - the command with its arguments, the start, the end and the exit code or signal
+- the program, with the home page or source that =--software-url= names and its
+  =--software-version=. A receipt knows neither, and RO-Crate asks for both
 - the peak memory in KiB
 - each log with its size and SHA-256
 - the SHA-256 of the receipt

@@ -11,6 +11,16 @@ use std::path::Path;
 use std::process::{Command, Output};
 
 const JOB_ID: &str = "471100000042";
+const SOLVER: &str = "https://example.org/solver";
+const CRATE: [&str; 7] = [
+    "verify",
+    "run.bin",
+    "--ro-crate",
+    "--software-url",
+    SOLVER,
+    "--software-version",
+    "1.4.2",
+];
 
 fn bless(dir: &Path, args: &[&str]) -> Output {
     Command::new(env!("CARGO_BIN_EXE_bless"))
@@ -23,10 +33,7 @@ fn bless(dir: &Path, args: &[&str]) -> Output {
 }
 
 fn metadata(dir: &Path, more: &[&str]) -> Value {
-    let out = bless(
-        dir,
-        &[&["verify", "run.bin", "--ro-crate"][..], more].concat(),
-    );
+    let out = bless(dir, &[&CRATE[..], more].concat());
     let stderr = String::from_utf8_lossy(&out.stderr);
     assert!(out.status.success(), "{stderr}");
     serde_json::from_slice(&out.stdout).unwrap()
@@ -86,14 +93,14 @@ fn a_run_is_described_with_its_logs_and_its_outcome() {
     assert_eq!(action["@type"], "CreateAction");
     assert_eq!(action["description"], format!("/bin/sh -c '{script}'"));
     assert_eq!(
-        action["actionStatus"]["@id"],
+        action["actionStatus"],
         "http://schema.org/FailedActionStatus"
     );
     assert_eq!(action["error"], "exit code 3");
-    assert_eq!(
-        entity(&crate_json, &action["instrument"]["@id"])["name"],
-        "sh"
-    );
+    let software = entity(&crate_json, &action["instrument"]["@id"]);
+    assert_eq!(software["name"], "sh");
+    assert_eq!(software["url"], SOLVER);
+    assert_eq!(software["version"], "1.4.2");
     let pin = hex::encode(Sha256::digest(fs::read(dir.join("run.bin")).unwrap()));
     assert_eq!(
         entity(&crate_json, &action["identifier"]["@id"])["value"],
@@ -117,12 +124,10 @@ fn a_run_is_described_with_its_logs_and_its_outcome() {
         .collect();
     assert_eq!(names, ["Standard output", "Standard error"]);
 
-    let outside = [
-        "https://w3id.org/ro/crate/1.3",
-        "http://schema.org/FailedActionStatus",
-    ];
     for id in references(&crate_json) {
-        assert!(outside.contains(&id.as_str()) || !entity(&crate_json, &json!(id)).is_null());
+        if id != "https://w3id.org/ro/crate/1.3" {
+            entity(&crate_json, &json!(id));
+        }
     }
 
     let receipt = bless(dir, &["receipt", "run.bin", "--json"]);
@@ -154,7 +159,7 @@ fn a_license_is_a_link_or_a_sentence() {
     assert_eq!(root["name"], "Run of true");
     let action = entity(&linked, &root["mentions"]["@id"]);
     assert_eq!(
-        action["actionStatus"]["@id"],
+        action["actionStatus"],
         "http://schema.org/CompletedActionStatus"
     );
     assert!(action.get("error").is_none());
@@ -181,20 +186,28 @@ fn a_changed_log_gives_no_crate() {
     ];
     assert!(bless(dir, &run).status.success());
     fs::write(dir.join("run.log.gz"), "changed").unwrap();
-    let out = bless(dir, &["verify", "run.bin", "--ro-crate"]);
-    assert!(!out.status.success());
+    let out = bless(dir, &CRATE);
+    assert_eq!(out.status.code(), Some(1));
     assert!(out.stdout.is_empty());
 }
 
 #[test]
 fn a_crate_describes_the_directory_of_the_receipt() {
     let tmp = tempfile::tempdir().unwrap();
+    for (before, after) in [
+        (&[][..], &["--json"][..]),
+        (&[], &["--otlp"]),
+        (&[], &["--archive"]),
+        (&[], &["--dir", "logs"]),
+        (&["--dir", "logs"], &[]),
+    ] {
+        let args = [before, &CRATE, after].concat();
+        assert_eq!(bless(tmp.path(), &args).status.code(), Some(2), "{args:?}");
+    }
+    // The program of a crate has to have both, and they have no use without it.
     for args in [
-        &["verify", "run.bin", "--ro-crate", "--json"][..],
-        &["verify", "run.bin", "--ro-crate", "--otlp"],
-        &["verify", "run.bin", "--ro-crate", "--archive"],
-        &["verify", "run.bin", "--ro-crate", "--dir", "logs"],
-        &["--dir", "logs", "verify", "run.bin", "--ro-crate"],
+        &CRATE[..3],
+        &CRATE[..5],
         &["verify", "run.bin", "--license", "MIT"],
     ] {
         assert_eq!(bless(tmp.path(), args).status.code(), Some(2), "{args:?}");

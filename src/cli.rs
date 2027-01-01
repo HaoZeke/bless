@@ -209,8 +209,15 @@ pub(crate) enum QueryCommand {
         #[arg(long, conflicts_with = "json")]
         otlp: bool,
         /// Write RO-Crate metadata of the run after verifying the receipt and every log
-        #[arg(long, conflicts_with_all = ["json", "otlp", "archive", "dir"])]
+        #[arg(long, conflicts_with_all = ["json", "otlp", "archive", "dir"],
+              requires = "software_url", requires = "software_version")]
         ro_crate: bool,
+        /// Home page, documentation or source of the program that ran
+        #[arg(long, value_name = "URL", requires = "ro_crate")]
+        software_url: Option<String>,
+        /// Version of the program that ran
+        #[arg(long, value_name = "VERSION", requires = "ro_crate")]
+        software_version: Option<String>,
         /// License of the crate: a URL, or a sentence on how the run may be used
         #[arg(long, value_name = "URL|TEXT", requires = "ro_crate")]
         license: Option<String>,
