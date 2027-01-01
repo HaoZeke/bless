@@ -266,6 +266,10 @@ async fn run_local(
         dir: cli.dir.as_deref(),
     };
 
+    if let Some(path) = cli.receipt.as_deref() {
+        logger::check_receipt_target(&logger_config, path)?;
+    }
+
     #[cfg(feature = "serve")]
     let extra = remote.map(|session| Box::new(session.logger()) as Box<dyn log::Log>);
     #[cfg(feature = "serve")]

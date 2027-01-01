@@ -164,6 +164,42 @@ pub(crate) fn resolve_log_targets(config: &LoggerConfig) -> LogTargets {
     }
 }
 
+/// Check aliases before creating any log or starting the command. Compare
+/// the parent directory identities even when the final files do not exist.
+pub(crate) fn check_receipt_target(
+    config: &LoggerConfig,
+    receipt: &Path,
+) -> Result<(), BlessError> {
+    use crate::safe_fs::{parent_dir, require_new};
+    if config.output.is_none() {
+        validate_default_label_names(config)?;
+        if let Some(dir) = config.dir {
+            fs::create_dir_all(dir)?;
+        }
+    }
+    require_new(receipt)?;
+    let name = receipt
+        .file_name()
+        .ok_or_else(|| BlessError::Config("expected a receipt filename".into()))?;
+    let parent = fs::canonicalize(parent_dir(receipt))?;
+    let check = |log: &Path| -> Result<(), BlessError> {
+        if log.file_name() == Some(name) && fs::canonicalize(parent_dir(log))? == parent {
+            return Err(BlessError::Config(
+                "the receipt and each log require distinct paths".into(),
+            ));
+        }
+        Ok(())
+    };
+    match resolve_log_targets(config) {
+        LogTargets::StdoutOnly => Ok(()),
+        LogTargets::SingleFile(path) => check(&path),
+        LogTargets::Split { stdout, stderr } => {
+            check(&stdout)?;
+            check(&stderr)
+        }
+    }
+}
+
 fn validate_log_name(name: &str) -> Result<(), BlessError> {
     let path = Path::new(name);
     let single = path.components().count() == 1
