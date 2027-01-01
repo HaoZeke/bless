@@ -63,6 +63,13 @@ orphan: true
 All notable changes to this project will be documented in this file. See [conventional commits](https://www.conventionalcommits.org/) for commit guidelines.
 
 
+## v0.7.0 - 2027-01-01
+### Features
+- `--export-run-uuid` passes a new `BLESS_RUN_UUID` to the child so a warning can identify its run. Enable it explicitly on the command line or with `export_run_uuid` in the capture settings.
+- `bless verify --otlp` writes one OpenTelemetry log request after checking the receipt and every log file. The event retains the command outcome and omits raw lines, paths, labels, hosts and arguments.
+- Repeated exports of one receipt keep the same event ID. The verifier records a terminating signal separately from the exit code and takes scheduler IDs from the receipt.
+
+
 ## v0.6.0 - 2027-01-01
 ### Features
 - `bless verify` checks a receipt and its local gzip files. Supply an independent receipt digest, run UUID or Slurm identifiers to check the intended attempt. The JSON summary includes the child exit code and omits command arguments and host names.
