@@ -404,6 +404,15 @@ fn join_reader(
     }
 }
 
+/// Return when the sleep ends. Without one that is never.
+#[cfg(unix)]
+async fn elapsed(sleep: &mut Option<Pin<Box<tokio::time::Sleep>>>) {
+    match sleep {
+        Some(sleep) => sleep.await,
+        None => std::future::pending().await,
+    }
+}
+
 /// Wait for the command. A signal that another process sends to bless goes on
 /// to the command, which has `grace` to end from the first one on. Also
 /// returns whether bless sent a signal.
@@ -420,7 +429,7 @@ async fn wait_and_forward(
             group.signal(pid as i32, sig);
         }
     };
-    let mut grace_ends: Option<Pin<Box<tokio::time::Sleep>>> = None;
+    let mut grace_ends = None;
     loop {
         tokio::select! {
             status = child.wait() => return Ok((status?, grace_ends.is_some())),
@@ -442,9 +451,7 @@ async fn wait_and_forward(
                 error!("Received SIGINT; forwarding to the command");
                 pass_on(child, libc::SIGINT);
             }
-            () = async { grace_ends.as_mut().expect("a grace period runs").await },
-                if grace_ends.is_some() =>
-            {
+            () = elapsed(&mut grace_ends) => {
                 error!("The command did not end in {} s; killing it", grace.as_secs());
                 pass_on(child, libc::SIGKILL);
                 let _ = child.kill().await;
