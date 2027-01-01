@@ -21,6 +21,28 @@ pub(crate) struct LocalRunFile {
 }
 
 pub(crate) async fn run(query: &QueryCommand, cli: &Cli) -> Result<(), BlessError> {
+    if let QueryCommand::Verify {
+        path,
+        job_id,
+        receipt_sha256,
+        json,
+    } = query
+    {
+        #[cfg(feature = "mongodb")]
+        if cli.use_mongodb {
+            return Err(BlessError::Config(
+                "--use-mongodb cannot be combined with `verify`".into(),
+            ));
+        }
+        let checked = crate::verify::check(
+            path,
+            cli.dir.as_deref(),
+            job_id.as_deref(),
+            receipt_sha256.as_deref(),
+        )?;
+        checked.print(*json);
+        return Ok(());
+    }
     if let QueryCommand::Receipt { path, json } = query {
         #[cfg(feature = "mongodb")]
         if cli.use_mongodb {
@@ -64,7 +86,7 @@ fn run_local(query: &QueryCommand, src_dir: &Path, dest_dir: &Path) -> Result<()
             let matched = resolve_id(&runs, id)?;
             fetch_local_to(src_dir, dest_dir, &matched, output.as_deref())
         }
-        QueryCommand::Receipt { .. } => Err(BlessError::Config(
+        QueryCommand::Receipt { .. } | QueryCommand::Verify { .. } => Err(BlessError::Config(
             "receipt query must be handled before local directory dispatch".into(),
         )),
     }
@@ -204,7 +226,7 @@ async fn run_mongo(query: &QueryCommand, cli: &Cli) -> Result<(), BlessError> {
             let docs = unique_mongo_docs(docs, id)?;
             fetch_mongo(&storage, &docs, output.as_deref()).await
         }
-        QueryCommand::Receipt { .. } => Err(BlessError::Config(
+        QueryCommand::Receipt { .. } | QueryCommand::Verify { .. } => Err(BlessError::Config(
             "--use-mongodb cannot be combined with `receipt`".into(),
         )),
     }

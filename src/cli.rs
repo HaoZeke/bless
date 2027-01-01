@@ -102,7 +102,7 @@ pub(crate) struct Cli {
     #[arg(long, requires = "remote")]
     pub local: bool,
 
-    /// Query stored runs (`ls`, `show`, `fetch`, `receipt`) instead of wrapping a command
+    /// Query stored runs (`ls`, `show`, `fetch`, `receipt`, `verify`) instead of wrapping a command
     #[command(subcommand)]
     pub query: Option<QueryCommand>,
 
@@ -137,6 +137,20 @@ pub(crate) enum QueryCommand {
         /// `{uuid}_stderr.log.gz` when the run is split.
         #[arg(short, long)]
         output: Option<String>,
+    },
+    /// Check local log sizes and SHA-256 hashes against a binary receipt
+    Verify {
+        /// Receipt file. Logs are read beside it or under --dir
+        path: PathBuf,
+        /// Require the exact Slurm job ID
+        #[arg(long)]
+        job_id: Option<String>,
+        /// Require this externally recorded SHA-256 of the binary receipt
+        #[arg(long, value_name = "HEX")]
+        receipt_sha256: Option<String>,
+        /// Print a compact JSON summary without the command or host
+        #[arg(long)]
+        json: bool,
     },
     /// Decode and inspect a Cap'n Proto RunReceipt file
     Receipt {

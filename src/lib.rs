@@ -46,6 +46,7 @@ pub(crate) mod receipt;
 pub mod runner;
 pub(crate) mod safe_fs;
 pub(crate) mod storage_backends;
+pub(crate) mod verify;
 
 #[cfg(feature = "serve")]
 #[allow(clippy::all, unused_parens, dead_code)]

@@ -21,8 +21,19 @@ pub(crate) fn open_read_nofollow(path: &Path) -> io::Result<File> {
     let mut opts = OpenOptions::new();
     opts.read(true);
     #[cfg(unix)]
-    nofollow(&mut opts);
-    opts.open(path)
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        // Opening a FIFO must not wait for a writer before the type check.
+        opts.custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK);
+    }
+    let file = opts.open(path)?;
+    if !file.metadata()?.is_file() {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "expected a regular file",
+        ));
+    }
+    Ok(file)
 }
 
 #[cfg(feature = "serve")]
