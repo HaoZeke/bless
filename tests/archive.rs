@@ -178,3 +178,19 @@ fn only_one_complete_run_is_allowed() {
     enlarged[0].1.resize(65537, 0);
     check(&bundle(&enlarged));
 }
+
+/// A global directory may precede the subcommand or follow it.
+#[test]
+fn an_archive_and_a_directory_are_incompatible_in_either_order() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path();
+    pack(dir, "run.bin", &["-o", "run.gz"]);
+    for args in [
+        ["--dir", ".", "verify", "--archive", "packed.gz"],
+        ["verify", "--archive", "packed.gz", "--dir", "."],
+    ] {
+        let out = bless(dir, &args);
+        assert_eq!(out.status.code(), Some(2));
+        assert!(out.stdout.is_empty());
+    }
+}
