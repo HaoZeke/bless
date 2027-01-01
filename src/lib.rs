@@ -61,6 +61,7 @@ pub(crate) mod serve;
 
 struct CommandOutcome {
     exit_code: u8,
+    receipt: Option<RunReceipt>,
     #[cfg_attr(not(any(feature = "serve", feature = "mongodb")), allow(dead_code))]
     duration: String,
     #[cfg(feature = "mongodb")]
@@ -222,7 +223,14 @@ async fn run_async(cli: Cli) -> Result<ExitCode, BlessError> {
             Ok(outcome) => (i32::from(outcome.exit_code), outcome.duration.as_str()),
             Err(_) => (1, "unknown"),
         };
-        finish_remote(remote.take(), exit_code, duration).await;
+        if let Some(remote) = remote.take() {
+            if let Err(error) = remote.finish(exit_code, duration).await {
+                if result.is_ok() {
+                    return Err(error);
+                }
+                eprintln!("bless: remote session close failed: {error}");
+            }
+        }
     }
 
     let outcome = result?;
@@ -230,6 +238,9 @@ async fn run_async(cli: Cli) -> Result<ExitCode, BlessError> {
     #[cfg(feature = "mongodb")]
     persist_if_needed(&cli, &run_uuid, &outcome).await?;
 
+    if let (Some(path), Some(receipt)) = (&cli.receipt, outcome.receipt) {
+        write_receipt_file(path, &receipt)?;
+    }
     Ok(ExitCode::from(outcome.exit_code))
 }
 
@@ -376,7 +387,7 @@ async fn run_local(
 
     let exit_code = exit_code_from_status(run_result.status);
 
-    if let Some(receipt_path) = cli.receipt.as_deref() {
+    let receipt = if cli.receipt.is_some() {
         let logs = hash_gzip_artifacts(&handles.gzip_files())?;
         if !handles
             .digests()
@@ -387,7 +398,7 @@ async fn run_local(
             ));
         }
         let duration_ms = u64::try_from(elapsed.as_millis()).unwrap_or(u64::MAX);
-        let receipt = RunReceipt {
+        Some(RunReceipt {
             schema_version: RECEIPT_SCHEMA_VERSION,
             run_uuid: run_uuid.to_string(),
             label: cli.label.clone(),
@@ -405,9 +416,10 @@ async fn run_local(
             logs,
             scrubbed_env,
             redacted_env,
-        };
-        write_receipt_file(receipt_path, &receipt)?;
-    }
+        })
+    } else {
+        None
+    };
 
     #[cfg(feature = "mongodb")]
     let persist = persist_files.map(|files| MongoPersist {
@@ -420,6 +432,7 @@ async fn run_local(
 
     Ok(CommandOutcome {
         exit_code,
+        receipt,
         duration,
         #[cfg(feature = "mongodb")]
         persist,
@@ -457,17 +470,4 @@ async fn persist_if_needed(
             .await?;
     }
     Ok(())
-}
-
-#[cfg(feature = "serve")]
-async fn finish_remote(
-    remote: Option<crate::rpc::client::RemoteSession>,
-    exit_code: i32,
-    duration: &str,
-) {
-    if let Some(remote) = remote {
-        if let Err(e) = remote.finish(exit_code, duration).await {
-            error!("remote session close failed: {e}");
-        }
-    }
 }
