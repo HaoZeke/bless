@@ -63,6 +63,23 @@ orphan: true
 All notable changes to this project will be documented in this file. See [conventional commits](https://www.conventionalcommits.org/) for commit guidelines.
 
 
+## v0.6.0 - 2027-01-01
+### Features
+- `bless verify` checks a receipt and its local gzip files. Supply an independent receipt digest, run UUID or Slurm identifiers to check the intended attempt. The JSON summary includes the child exit code and omits command arguments and host names.
+- `bless pack` writes the checked files and the original binary receipt to a portable archive. Run `verify` again after extraction.
+- `--rotate-bytes` starts a new gzip part between records. The receipt and the local queries track every part of each stream.
+- `--config` loads capture settings from an explicit JSON file. `--cwd` sets the child working directory.
+
+### Capture and storage
+- Give each run fresh filenames. Bless creates private files and refuses to replace a receipt, log or archive.
+- A line longer than 1 MiB, a pipe that stays open past the drain timeout or a storage failure leaves the run without a completed receipt. Bless finalizes the other streams and reports the error.
+- The remote client bounds queued data and reports failed writes. The server rejects duplicate sessions and indexes a session only after its log is complete.
+- Use single-line UTF-8 values with `--redact-env`. Bless refuses unsupported values before starting a child and keeps command arguments out of diagnostic lines.
+
+### Build
+- The minimum Rust version is 1.88. The optional database backend uses MongoDB driver 3.10. The receipt format stays at version 1.
+
+
 ## v0.5.0 - 2026-12-29
 ### Enhancements
 - Cap'n Proto-first `--receipt PATH` writing atomic, symlink-safe binary `RunReceipt` (`schema/bless_receipt.capnp`, `@0xc44a417484848b35;`) with run UUID, monotonic duration, exit code, terminating signal, Unix `getrusage(RUSAGE_CHILDREN)` peak RSS (`max_rss_kib`), hostname, `SLURM_*` allocation metadata, streaming FIPS 180-4 SHA-256 digests of finalized gzip logs, and scrubbed/redacted variable names
