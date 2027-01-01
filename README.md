@@ -125,9 +125,11 @@ bless --label solve --dir "$run" --split --rotate-bytes 67108864 \
   --receipt "$run/solve.capnp.bin" -- ./solver
 bless verify "$run/solve.capnp.bin" --json
 bless pack "$run/solve.capnp.bin" -o "$run/solve.tar.gz"
+bless verify --archive "$run/solve.tar.gz" --json
 ```
 
-Use `--job-id`, `--run-uuid` and `--receipt-sha256` with values recorded
+The receiver can check the archive in place, even after the capture
+directory is gone. Use `--job-id`, `--run-uuid` and `--receipt-sha256` with values recorded
 independently of the files. A successful check can describe a failed
 command. Read `exit_code` in the result. Keep the archive private because
 the receipt includes arguments and host details. The
