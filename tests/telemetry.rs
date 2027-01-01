@@ -166,3 +166,89 @@ fn exporting_an_attempt_id_is_explicit_and_conflicting_settings_stop_before_spaw
         uuid
     );
 }
+
+#[test]
+fn export_checks_pins_and_files_before_writing_any_bytes() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path();
+    let captured = bless(dir)
+        .args(["--receipt", "attempt.bin", "--", "sh", "-c", "echo evidence"])
+        .env("SLURM_JOB_ID", "55")
+        .output()
+        .unwrap();
+    assert!(captured.status.success());
+    for (option, value) in [
+        ("--receipt-sha256", "0000000000000000000000000000000000000000000000000000000000000000"),
+        ("--job-id", "54"),
+        ("--run-uuid", "28655c71-b782-4a67-9a96-f135397b3692"),
+    ] {
+        let result = bless(dir)
+            .args(["verify", "attempt.bin", "--otlp", option, value])
+            .output().unwrap();
+        assert!(!result.status.success(), "{option}");
+        assert!(result.stdout.is_empty(), "{option}");
+    }
+    let input = ["verify", "attempt.bin", "--job-id", "55", "--otlp"];
+    let ok = bless(dir).args(input).output().unwrap();
+    assert!(ok.status.success() && !ok.stdout.is_empty());
+    let log = fs::read_dir(dir).unwrap().map(|e| e.unwrap().path())
+        .find(|p| p.extension().is_some_and(|ext| ext == "gz")).unwrap();
+    fs::rename(log, dir.join("unavailable")).unwrap();
+    let result = bless(dir).args(input).output().unwrap();
+    assert!(!result.status.success() && result.stdout.is_empty());
+}
+
+#[test]
+fn scheduler_fields_are_optional_and_come_only_from_the_checked_receipt() {
+    for bad in [false, true] {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path();
+        let mut capture = bless(dir);
+        capture.env_clear().args(["--receipt", "attempt.bin", "--", "sh", "-c", "echo ok"]);
+        if bad {
+            capture.env("SLURM_JOB_ID","private-job")
+                .env("SLURM_ARRAY_JOB_ID","000000000000000000000")
+                .env("SLURM_ARRAY_TASK_ID","-5")
+                .env("SLURM_STEP_ID","private-step")
+                .env("SLURM_JOB_NAME","private-name");
+        }
+        let result = capture.output().unwrap();
+        assert!(result.status.success(), "{:?}", result.stderr);
+        let out = bless(dir)
+            .args(["verify", "attempt.bin", "--otlp"])
+            .env("SLURM_JOB_ID","391")
+            .env("SLURM_STEP_ID","batch")
+            .output().unwrap();
+        assert!(out.status.success());
+        let text = String::from_utf8(out.stdout).unwrap();
+        assert!(!text.contains("private-") && !text.contains("bless.slurm."));
+        let body: Value = serde_json::from_str(&text).unwrap();
+        let resource = &body["resourceLogs"][0];
+        assert_eq!(field(&resource["resource"],"service.name")["stringValue"],"bless");
+        let scope = &resource["scopeLogs"][0]["scope"];
+        assert_eq!(scope["name"],"bless.verify");
+        assert_eq!(scope["version"],env!("CARGO_PKG_VERSION"));
+    }
+}
+
+#[test]
+fn signal_is_distinct_from_a_normal_exit_with_the_same_code() {
+    for (command, signalled) in [("kill -TERM $$", true), ("exit 143", false)] {
+        let tmp = tempfile::tempdir().unwrap();
+        let capture = bless(tmp.path())
+            .args(["--receipt", "attempt.bin", "--", "sh", "-c", command])
+            .output().unwrap();
+        assert_eq!(capture.status.code(), Some(143));
+        let out = bless(tmp.path()).args(["verify", "attempt.bin", "--otlp"]).output().unwrap();
+        assert!(out.status.success());
+        let body: Value = serde_json::from_slice(&out.stdout).unwrap();
+        let event=&body["resourceLogs"][0]["scopeLogs"][0]["logRecords"][0];
+        assert_eq!(event["severityNumber"],17);
+        assert_eq!(field(event,"process.exit.code")["intValue"],"143");
+        if signalled {
+            assert_eq!(field(event,"bless.run.signal")["intValue"],"15");
+        } else {
+            assert!(!event["attributes"].as_array().unwrap().iter().any(|a| a["key"]=="bless.run.signal"));
+        }
+    }
+}
