@@ -17,11 +17,23 @@ fn text(r: Result<&str, std::str::Utf8Error>) -> Result<String, capnp::Error> {
         .map_err(|e| capnp::Error::failed(format!("UTF-8 error: {e}")))
 }
 
+fn lock<T>(value: &Mutex<T>) -> Result<std::sync::MutexGuard<'_, T>, capnp::Error> {
+    value.lock().map_err(|_| capnp::Error::failed("session state is unavailable".into()))
+}
+
+fn storage_error(err: io::Error) -> capnp::Error {
+    capnp::Error::failed(format!("session log write failed: {err}"))
+}
+
+fn closed_session() -> capnp::Error {
+    capnp::Error::failed("session is closed or incomplete".into())
+}
+
 struct SessionState {
     label: String,
     uuid: String,
     command: String,
-    encoder: GzEncoder<File>,
+    encoder: Option<GzEncoder<File>>,
     line_count: u64,
 }
 
@@ -126,6 +138,10 @@ impl bless_server::Server for BlessServerImpl {
         let uuid = text(meta.get_uuid()?.to_str())?;
         let command = text(meta.get_command()?.to_str())?;
 
+        let mut sessions = lock(&self.sessions)?;
+        if sessions.contains_key(&uuid) || lock(&self.completed)?.iter().any(|row| row.uuid == uuid) {
+            return Err(capnp::Error::failed("duplicate session ID".into()));
+        }
         let file = create_session_log(&self.data_dir, &label, &uuid)?;
         let encoder = GzEncoder::new(file, Compression::default());
 
@@ -133,14 +149,12 @@ impl bless_server::Server for BlessServerImpl {
             label: label.clone(),
             uuid: uuid.clone(),
             command: command.clone(),
-            encoder,
+            encoder: Some(encoder),
             line_count: 0,
         }));
 
-        self.sessions
-            .lock()
-            .expect("sessions mutex poisoned")
-            .insert(uuid.clone(), Arc::clone(&state));
+        sessions.insert(uuid.clone(), Arc::clone(&state));
+        drop(sessions);
 
         let sink = LogSinkImpl {
             state,
@@ -160,19 +174,12 @@ impl bless_server::Server for BlessServerImpl {
         mut results: bless_server::ListSessionsResults,
     ) -> Result<(), capnp::Error> {
         let limit = params.get()?.get_limit() as usize;
-        let sessions = self.sessions.lock().expect("sessions mutex poisoned");
-        let completed = self.completed.lock().expect("completed mutex poisoned");
-
-        let summaries = collect_session_summaries(
-            sessions.values().map(|session_arc| {
-                session_arc
-                    .lock()
-                    .expect("session mutex poisoned")
-                    .live_summary()
-            }),
-            completed.iter().cloned(),
-            limit,
-        );
+        let sessions = lock(&self.sessions)?;
+        let completed = lock(&self.completed)?;
+        let live: Vec<_> = sessions.values().take(limit)
+            .map(|session| lock(session).map(|state| state.live_summary()))
+            .collect::<Result<_, _>>()?;
+        let summaries = collect_session_summaries(live, completed.iter().cloned(), limit);
 
         let mut list = results.get().init_sessions(summaries.len() as u32);
         for (i, summary) in summaries.iter().enumerate() {
@@ -196,29 +203,37 @@ struct LogSinkImpl {
     data_dir: PathBuf,
 }
 
+impl Drop for LogSinkImpl {
+    fn drop(&mut self) {
+        // A disconnected client may never send close. Release its encoder and
+        // omit the unfinished session from the durable index.
+        if let Ok(mut sessions) = self.sessions.lock() {
+            sessions.retain(|_, state| !Arc::ptr_eq(state, &self.state));
+        }
+    }
+}
+
 impl log_sink::Server for LogSinkImpl {
     async fn write_batch(
         self: Rc<Self>,
         params: log_sink::WriteBatchParams,
         _results: log_sink::WriteBatchResults,
     ) -> Result<(), capnp::Error> {
+        let mut state = lock(&self.state)?;
+        // Put the encoder back only after the whole batch reaches the file.
+        // A format or storage error prevents a subsequent successful close.
+        let mut encoder = state.encoder.take().ok_or_else(closed_session)?;
         let lines = params.get()?.get_lines()?;
-        let mut state = self.state.lock().expect("session mutex poisoned");
-
         for line in lines.iter() {
             let ts = line.get_timestamp();
             let level = capnp_level_display(line.get_level());
-            let msg = line
-                .get_message()
-                .ok()
-                .and_then(|r| r.to_str().ok())
-                .unwrap_or("");
-
-            let formatted = format_session_log_line(ts, level, msg);
-            let _ = writeln!(state.encoder, "{formatted}");
+            let message = text(line.get_message()?.to_str())?;
+            let formatted = format_session_log_line(ts, level, &message);
+            writeln!(encoder, "{formatted}").map_err(storage_error)?;
             state.line_count += 1;
         }
-
+        encoder.flush().map_err(storage_error)?;
+        state.encoder = Some(encoder);
         Ok(())
     }
 
@@ -229,67 +244,42 @@ impl log_sink::Server for LogSinkImpl {
     ) -> Result<(), capnp::Error> {
         let reader = params.get()?;
         let exit_code = reader.get_exit_code();
-        let duration = reader
-            .get_duration()?
-            .to_str()
-            .unwrap_or("unknown")
-            .to_string();
+        let duration = text(reader.get_duration()?.to_str())?;
+        let mut sessions = lock(&self.sessions)?;
+        let mut completed = lock(&self.completed)?;
+        let mut state = lock(&self.state)?;
+        let mut encoder = state.encoder.take().ok_or_else(closed_session)?;
+        let line_count = state.line_count;
+        writeln!(
+            encoder,
+            "[session-end] exit_code={exit_code} duration={duration} lines={line_count}"
+        ).map_err(storage_error)?;
+        encoder.finish().and_then(|file| file.sync_all()).map_err(storage_error)?;
 
-        let (label, uuid, command, line_count) = {
-            let mut state = self.state.lock().expect("session mutex poisoned");
-
-            let line_count = state.line_count;
-            let _ = writeln!(
-                state.encoder,
-                "[session-end] exit_code={} duration={} lines={}",
-                exit_code, duration, line_count
-            );
-            let _ = state.encoder.try_finish();
-
-            (
-                state.label.clone(),
-                state.uuid.clone(),
-                state.command.clone(),
-                line_count,
-            )
+        let summary = SessionSummaryData {
+            uuid: state.uuid.clone(),
+            label: state.label.clone(),
+            command: state.command.clone(),
+            duration,
+            line_count,
+            exit_code,
         };
-
-        self.sessions
-            .lock()
-            .expect("sessions mutex poisoned")
-            .remove(&uuid);
-
-        self.completed
-            .lock()
-            .expect("completed mutex poisoned")
-            .push(SessionSummaryData {
-                uuid: uuid.clone(),
-                label: label.clone(),
-                command: command.clone(),
-                duration: duration.clone(),
-                line_count,
-                exit_code,
-            });
-
-        eprintln!(
-            "[serve] session closed: {label} ({uuid}) exit={exit_code} lines={line_count} duration={duration}"
-        );
-
-        let index_path = self.data_dir.join("index.json");
         let entry = serde_json::json!({
-            "uuid": uuid,
-            "label": label,
-            "command": command,
-            "exit_code": exit_code,
-            "duration": duration,
-            "line_count": line_count,
+            "uuid": summary.uuid,
+            "label": summary.label,
+            "command": summary.command,
+            "exit_code": summary.exit_code,
+            "duration": summary.duration,
+            "line_count": summary.line_count,
         });
-        if let Err(err) = append_session_index(&index_path, &entry) {
-            return Err(capnp::Error::failed(format!(
-                "failed to write session index: {err}"
-            )));
-        }
-
+        append_session_index(&self.data_dir.join("index.json"), &entry)
+            .map_err(|err| capnp::Error::failed(format!("failed to write session index: {err}")))?;
+        sessions.remove(&summary.uuid);
+        eprintln!(
+            "[serve] session closed: {} ({}) exit={exit_code} lines={line_count} duration={}",
+            summary.label, summary.uuid, summary.duration
+        );
+        completed.push(summary);
         Ok(())
     }
 }

@@ -43,8 +43,15 @@ pub(crate) fn open_append_nofollow(path: &Path) -> io::Result<File> {
     let mut opts = OpenOptions::new();
     opts.create(true).append(true);
     #[cfg(unix)]
-    nofollow(&mut opts);
-    opts.open(path)
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        opts.mode(0o600).custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK);
+    }
+    let file = opts.open(path)?;
+    if !file.metadata()?.is_file() {
+        return Err(io::Error::new(io::ErrorKind::InvalidInput, "expected a regular index file"));
+    }
+    Ok(file)
 }
 
 pub(crate) fn copy_to_new_file(src: &Path, dest: &Path) -> io::Result<u64> {
@@ -58,7 +65,7 @@ pub(crate) fn copy_to_new_file(src: &Path, dest: &Path) -> io::Result<u64> {
 pub(crate) fn append_bytes_nofollow(path: &Path, bytes: &[u8]) -> io::Result<()> {
     let mut file = open_append_nofollow(path)?;
     file.write_all(bytes)?;
-    Ok(())
+    file.sync_data()
 }
 
 /// Read up to `max_bytes` from `path` without following a trailing symlink.
