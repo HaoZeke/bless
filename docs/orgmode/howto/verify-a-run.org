@@ -1,0 +1,91 @@
+#+title: Check a run after moving its logs
+#+author: Rohit Goswami
+
+A log can move to another machine after a job exits. The binary receipt
+records the original paths, the size of each gzip file and the SHA-256
+of its compressed bytes. Keep the receipt, the logs and the expected
+receipt digest under separate controls when the check needs an independent
+source of trust.
+
+* Capture a run
+
+This example creates two streams. Each invocation gets a fresh directory
+and a new receipt name. The command writes one line to each stream.
+
+#+begin_src bash
+run=$(mktemp -d)
+bless --label solve --dir "$run" --split \
+  --receipt "$run/solve.capnp.bin" \
+  -- sh -c 'echo started; echo warning >&2'
+bless verify "$run/solve.capnp.bin" --json
+#+end_src
+
+Read =exit_code= in the result. A child that exits with 7 can have a
+complete, verifiable log. The capture command returns 7. A successful
+check returns 0.
+
+The receipt can contain arguments, paths, the host name and allocation
+details. Protect it and any archive you make from it. Use =--scrub-env=
+to remove a variable from the child or =--redact-env= to mask its value
+in captured text. Avoid passing private data as arguments.
+
+* Check the identity of a batch job
+
+A scheduler or an independent service can keep the job ID and the digest
+of the original binary receipt. Set =JOB_ID= and =RECEIPT_SHA256= from
+that record. For an array job, also match the array, task and step.
+
+#+begin_src bash
+bless verify "$run/solve.capnp.bin" --json \
+  --receipt-sha256 "$RECEIPT_SHA256" --job-id "$JOB_ID" \
+  --array-job-id "$ARRAY_JOB_ID" --array-task-id "$TASK_ID" --step-id "$STEP_ID"
+#+end_src
+
+For an ordinary job omit the array options. Use =--run-uuid= to distinguish
+two invocations within the same step. The values inside a receipt come
+from the process that captured it. Check any signature and the identity of
+the signer independently. A digest taken from the same untrusted directory
+cannot authenticate the run.
+
+* Transfer the run
+
+This example uses a fresh archive name and extracts the archive created by
+the preceding command. For a pinned check, pass the same =--receipt-sha256=
+value to both =pack= and =verify=.
+
+#+begin_src bash
+bless pack "$run/solve.capnp.bin" -o "$run/solve.tar.gz"
+dest=$(mktemp -d)
+tar -xzf "$run/solve.tar.gz" -C "$dest"
+bless verify "$dest/solve.capnp.bin" --json
+#+end_src
+
+The archive contains the original binary receipt and just the gzip files
+it lists. Each entry uses its basename. The writer hashes the bytes sent
+to the archive and publishes it only after the checks pass. Files in the
+same directory that the receipt does not list stay behind.
+
+When the logs and the receipt live in different directories, give
+=--dir= the directory containing the logs. The reader never follows a
+recorded path to another directory. A missing log, a duplicate basename,
+a symlink in place of a file or a changed digest fails the check.
+
+* Keep a long run manageable
+
+#+begin_src bash
+bless --dir "$run" --label long --rotate-bytes 67108864 \
+  --receipt "$run/long.capnp.bin" -- ./solver
+bless --dir "$run" ls
+#+end_src
+
+The limit counts formatted bytes before compression, separately for each
+stream. A record stays in one part even when it exceeds the rotation
+threshold. The first file keeps its name. Later parts end in
+=.part000002.log.gz=, =.part000003.log.gz= and so on. Each part opens
+independently with a gzip reader. A receipt lists the parts in order
+within each stream.
+
+The receipt must fit the size and traversal limits of the reader. A very
+small threshold can produce too many part names to fit. In that case the
+logs remain available and capture reports the error. Choose a larger
+threshold for the next attempt.

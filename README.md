@@ -42,54 +42,19 @@ The gzip file always uses the timestamped log format regardless of `--format`.
 
 ## Installation
 
-From crates.io (gzip-only; no `--use-mongodb`):
+Build this revision with Rust 1.88 or newer and the Cap'n Proto compiler
+(`capnp` on `PATH`). The default build uses it for binary run receipts.
+Install from the checked-out release so the command and manual agree.
 
 ```bash
-cargo install bless
+cargo install --locked --path .
+bless --version
 ```
 
-To include MongoDB persist (`--use-mongodb`, `--force-gridfs`, `--db`, `--collection`):
-
-```bash
-cargo install bless --features mongodb
-```
-
-To include serve mode (capnp RPC log aggregation):
-
-```bash
-cargo install bless --features serve
-```
-
-Both optional backends:
-
-```bash
-cargo install bless --features mongodb,serve
-```
-
-From source:
-
-```bash
-cargo build --release
-# Binary at ./target/release/bless
-```
-
-Or install the local checkout:
-
-```bash
-cargo install --path .
-```
-
-MongoDB persist from a local checkout:
-
-```bash
-cargo install --path . --features mongodb
-```
-
-Serve mode from a local checkout:
-
-```bash
-cargo install --path . --features serve
-```
+Add `--features mongodb` for database storage, `--features serve` for
+network logging or `--features mongodb,serve` for both. To keep the
+executable in the checkout, run `cargo build --release --locked` and use
+`./target/release/bless`.
 
 ## Usage
 
@@ -148,6 +113,27 @@ bless receipt receipts/train.capnp.bin --json
 bless verify receipts/train.capnp.bin --dir logs/bless
 ```
 
+### Check and transfer a run
+
+Give each attempt a fresh directory. The receipt records the exit status
+and the compressed size and SHA-256 of each log. `verify` checks the local
+files and `pack` writes those files and the original receipt to a new archive.
+
+```bash
+run=$(mktemp -d)
+bless --label solve --dir "$run" --split --rotate-bytes 67108864 \
+  --receipt "$run/solve.capnp.bin" -- ./solver
+bless verify "$run/solve.capnp.bin" --json
+bless pack "$run/solve.capnp.bin" -o "$run/solve.tar.gz"
+```
+
+Use `--job-id`, `--run-uuid` and `--receipt-sha256` with values recorded
+independently of the files. A successful check can describe a failed
+command. Read `exit_code` in the result. Keep the archive private because
+the receipt includes arguments and host details. The
+[transfer guide](docs/orgmode/howto/verify-a-run.org) covers array jobs,
+moved logs and the limits of a digest check.
+
 ### Query stored runs
 
 List gzip files in the current directory (or `--dir DIR`) whose names look like
@@ -181,8 +167,8 @@ MONGODB_URI="mongodb://localhost:27017/" bless fetch 11111111 --use-mongodb -o r
 When built with `--features serve`, `--serve`, `--remote`, and `--local`
 are available.
 
-Start a log aggregation server (capnp RPC). `:port` binds `127.0.0.1:port`
-(not all interfaces). No dummy command is required:
+Start a log aggregation server on loopback. The RPC transport uses plain
+TCP. Keep the endpoint on a trusted connection.
 
 ```bash
 bless --serve :9000
@@ -194,9 +180,6 @@ Stream logs from a run to a remote bless server. `:port` connects to
 ```bash
 bless --remote :9000 --label worker1 -- ./job.sh
 ```
-
-An explicit host is unchanged (`--remote 192.168.1.10:9000`), and the
-server must be started on that address (`--serve 192.168.1.10:9000`).
 
 Add `--local` to also write a local gzip alongside remote streaming:
 
@@ -247,8 +230,6 @@ use bless
 db.commands.find()
 # Suppress blob data
 db.commands.find({}, { gzip_blob: 0 })
-# Drop all entries
-db.getCollectionNames().forEach(c=>db[c].drop())
 ```
 
 #### Extracting run output
@@ -270,7 +251,7 @@ python scripts/get_db_gzip.py --db-name bless --collection-name commands --query
 ## Development
 
 ```bash
-cargo test --features mongodb,serve
+cargo test --locked --features mongodb,serve
 ```
 
 This command builds the [manual](https://bless.rgoswami.me/) into `docs/build/`:

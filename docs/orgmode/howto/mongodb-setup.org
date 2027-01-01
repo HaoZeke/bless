@@ -11,13 +11,10 @@ Requires building with the =mongodb= feature.
 * Build with MongoDB support
 
 #+begin_src bash
-cargo install bless --features mongodb
-# or, from a checkout:
-cargo build --release --features mongodb
+cargo install --locked --path . --features mongodb
 #+end_src
 
-The default install (=cargo install bless=) is gzip-only and does not
-include =--use-mongodb=.
+The =mongodb= feature enables =--use-mongodb= in this checkout.
 
 * Prerequisites
 

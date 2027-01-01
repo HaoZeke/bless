@@ -20,12 +20,13 @@ $ bless --label myproject -- make -j8
 
 * Install bless
 
-From source:
+Install Rust 1.88 or newer and put the Cap'n Proto compiler (=capnp=)
+on your path. Build the command from the same checkout as this manual.
 
 #+begin_src bash
 git clone https://github.com/HaoZeke/bless
 cd bless
-cargo install --path .
+cargo install --locked --path .
 #+end_src
 
 Verify:
@@ -93,5 +94,6 @@ bless --no-timestamp -- make
 
 * Next steps
 
+- [[file:../howto/verify-a-run.org][Verify and transfer a captured run]]
 - [[file:../howto/mongodb-setup.org][Store logs in MongoDB]]
 - [[file:../howto/serve-mode.org][Stream logs to a central server]]

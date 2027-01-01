@@ -21,6 +21,7 @@ them to a central server via Cap'n Proto RPC.
    :maxdepth: 2
    :caption: How-to guides
 
+   howto/verify-a-run
    howto/mongodb-setup
    howto/serve-mode
 
