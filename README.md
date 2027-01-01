@@ -144,7 +144,8 @@ computes a value such as the Git revision before `bless` starts.
 ```bash
 run=$(mktemp -d)
 bless --dir "$run" --receipt "$run/run.bin" \
-  --meta "revision=$(git rev-parse HEAD)" --meta case=baseline -- ./solver
+  --meta "revision=$(git describe --always --long --dirty --abbrev=40)" \
+  --meta case=baseline -- ./solver
 bless receipt "$run/run.bin" --annotations
 ```
 

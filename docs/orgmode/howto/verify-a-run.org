@@ -32,12 +32,14 @@ single-line UTF-8 value in captured text. Avoid passing private data as argument
 * Keep the reason for a run
 
 A receipt can hold notes that the log and the event leave out. The shell
-computes the revision before =bless= starts.
+computes the revision before =bless= starts. It ends in =-dirty= when a tracked
+file has uncommitted changes.
 
 #+begin_src bash
 run=$(mktemp -d)
 bless --dir "$run" --receipt "$run/run.bin" \
-  --meta "revision=$(git rev-parse HEAD)" --meta case=baseline -- ./solver
+  --meta "revision=$(git describe --always --long --dirty --abbrev=40)" \
+  --meta case=baseline -- ./solver
 bless receipt "$run/run.bin" --annotations
 #+end_src
 
