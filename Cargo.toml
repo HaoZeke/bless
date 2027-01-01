@@ -28,6 +28,7 @@ tempfile = "3"
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
+signal-hook-registry = "1.4"
 
 [features]
 default = []

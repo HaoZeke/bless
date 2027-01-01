@@ -48,6 +48,8 @@ pub mod runner;
 pub(crate) mod safe_fs;
 pub(crate) mod settings;
 pub(crate) mod storage_backends;
+#[cfg(unix)]
+pub(crate) mod terminal;
 pub(crate) mod verify;
 pub(crate) mod when;
 
@@ -63,6 +65,8 @@ pub(crate) mod serve;
 
 struct CommandOutcome {
     exit_code: u8,
+    #[cfg(unix)]
+    interrupted: bool,
     receipt: Option<RunReceipt>,
     #[cfg_attr(not(any(feature = "serve", feature = "mongodb")), allow(dead_code))]
     duration: String,
@@ -81,8 +85,8 @@ struct MongoPersist {
 
 /// Log auxiliary non-fatal signals (`SIGHUP`, `SIGUSR1`, `SIGUSR2`, `SIGPIPE`,
 /// `SIGQUIT`, `SIGIO`). `SIGINT` and `SIGTERM` are handled directly by
-/// `runner::run_command_with_options` so they are forwarded to the child
-/// process group with graceful drain and receipt finalization.
+/// `runner::run_command_with_options` so the command gets them too, with
+/// graceful drain and receipt finalization.
 #[cfg(unix)]
 fn watch_auxiliary_signals() {
     use tokio::signal::unix::{signal, SignalKind};
@@ -269,6 +273,10 @@ async fn run_async(cli: Cli) -> Result<ExitCode, BlessError> {
     if let (Some(path), Some(receipt)) = (&cli.receipt, outcome.receipt) {
         write_receipt_file(path, &receipt, &notes)?;
     }
+    #[cfg(unix)]
+    if outcome.interrupted {
+        terminal::end_by_interrupt();
+    }
     Ok(ExitCode::from(outcome.exit_code))
 }
 
@@ -416,6 +424,7 @@ async fn run_local(
     }
 
     let exit_code = exit_code_from_status(run_result.status);
+    let signal = signal_from_status(run_result.status);
 
     let receipt = if cli.receipt.is_some() {
         let logs = hash_gzip_artifacts(&handles.gzip_files())?;
@@ -439,7 +448,7 @@ async fn run_local(
             finished_at: when::rfc3339(end_time),
             duration_ms,
             exit_code,
-            signal: signal_from_status(run_result.status),
+            signal,
             max_rss_kib: run_result.max_rss_kib,
             signaled_by_bless: run_result.signaled_by_bless,
             slurm: collect_slurm_meta(),
@@ -462,6 +471,8 @@ async fn run_local(
 
     Ok(CommandOutcome {
         exit_code,
+        #[cfg(unix)]
+        interrupted: signal == Some(libc::SIGINT as u32),
         receipt,
         duration,
         #[cfg(feature = "mongodb")]

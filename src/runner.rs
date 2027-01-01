@@ -9,6 +9,8 @@ use tokio::io::{AsyncBufReadExt, AsyncRead, BufReader};
 use tokio::process::{Child, Command};
 
 use crate::error::BlessError;
+#[cfg(unix)]
+use crate::terminal::{self, Group};
 
 #[cfg(unix)]
 use std::os::unix::process::ExitStatusExt;
@@ -232,6 +234,8 @@ pub(crate) async fn run_in_directory(
     // Register Unix termination handlers before spawning so a SIGTERM/SIGINT
     // arriving immediately after fork is still forwarded cleanly.
     #[cfg(unix)]
+    terminal::watch_interrupts()?;
+    #[cfg(unix)]
     let mut sigterm = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())?;
     #[cfg(unix)]
     let mut sigint = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::interrupt())?;
@@ -254,9 +258,7 @@ pub(crate) async fn run_in_directory(
     }
 
     #[cfg(unix)]
-    {
-        cmd.process_group(0);
-    }
+    let group = Group::prepare(&mut cmd);
 
     let mut child = cmd.spawn()?;
 
@@ -288,18 +290,25 @@ pub(crate) async fn run_in_directory(
     });
 
     #[cfg(unix)]
-    let (status, signaled_by_bless) = tokio::select! {
-        status = child.wait() => (status?, false),
-        _ = sigterm.recv() => {
-            error!("Received SIGTERM; forwarding to child process group");
-            let status = forward_signal_to_child(&mut child, libc::SIGTERM, opts.term_grace).await?;
-            (status, true)
+    let (status, signaled_by_bless) = loop {
+        let (sig, grace) = tokio::select! {
+            status = child.wait() => break (status?, false),
+            _ = sigterm.recv() => (libc::SIGTERM, opts.term_grace),
+            _ = sigint.recv() => (libc::SIGINT, SIGINT_GRACE),
+        };
+        if sig == libc::SIGTERM {
+            error!("Received SIGTERM; forwarding to the command");
+        } else if group.must_pass_on_interrupt() {
+            error!("Received SIGINT; forwarding to the command");
+        } else {
+            // The command got this Ctrl-C too and decides whether to end.
+            error!("Received SIGINT");
+            continue;
         }
-        _ = sigint.recv() => {
-            error!("Received SIGINT; forwarding to child process group");
-            let status = forward_signal_to_child(&mut child, libc::SIGINT, SIGINT_GRACE).await?;
-            (status, true)
-        }
+        break (
+            forward_signal_to_child(&mut child, group, sig, grace).await?,
+            true,
+        );
     };
 
     #[cfg(not(unix))]
@@ -416,25 +425,17 @@ fn join_reader(
 #[cfg(unix)]
 async fn forward_signal_to_child(
     child: &mut Child,
+    group: Group,
     sig: libc::c_int,
     grace: Duration,
 ) -> std::io::Result<ExitStatus> {
     if let Some(pid) = child.id() {
-        // process_group(0) makes the child's pid the process group id.
-        let pgid = pid as i32;
-        // SAFETY: `-pgid` is the child's process group. kill(2) with a
-        // negative pid targets that group; ESRCH is ignored if it is gone.
-        unsafe {
-            libc::kill(-pgid, sig);
-        }
+        group.signal(pid as i32, sig);
         tokio::select! {
             status = child.wait() => return status,
             _ = tokio::time::sleep(grace) => {}
         }
-        // SAFETY: escalate to SIGKILL on the same child process group after grace.
-        unsafe {
-            libc::kill(-pgid, libc::SIGKILL);
-        }
+        group.signal(pid as i32, libc::SIGKILL);
     }
     let _ = child.kill().await;
     child.wait().await

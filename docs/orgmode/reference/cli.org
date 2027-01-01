@@ -122,12 +122,15 @@ refused line is asked again. A blank line starts the command, and the end
 of input cancels it.
 
 The command keeps its own standard input. =bless= never runs typed text.
-Use =--meta "revision=$(git rev-parse HEAD)"= when the shell should compute
-a value.
+The shell can compute a value:
 
-Give a command that reads input a file or a pipe. At a terminal the command
-runs in the background, so its first read from the terminal stops it and
-=bless= keeps waiting. This holds with and without =--interactive=.
+#+begin_src bash
+bless --receipt run.bin \
+  --meta "revision=$(git describe --always --long --dirty --abbrev=40)" -- ./solver
+#+end_src
+
+Git gives the full commit here and adds =-dirty= when a tracked file has
+uncommitted changes. Untracked files are left out of that check.
 
 ** =--scrub-env <VAR>=
 
@@ -145,8 +148,8 @@ variable from the child instead.
 
 ** =--term-grace-secs <SECS>=
 
-Seconds to wait after forwarding =SIGTERM= to the wrapped child process
-group before escalating to =SIGKILL=. Default: =10=. After child exit,
+Seconds to wait after forwarding =SIGTERM= to the command before escalating
+to =SIGKILL=. Default: =10=. After child exit,
 =bless= drains remaining pipes, finalizes gzip trailers, writes any
 =--receipt=, and exits with the child status.
 
@@ -385,10 +388,36 @@ Example: =--remote :5678=
 Requires =--remote=. Also write a local gzip file (default
 ={label}_{uuid}.log.gz= unless =-o= is set).
 
+* Terminals and signals
+
+At a terminal the command behaves as it does without =bless=. It reads what
+you type, and Ctrl-C, Ctrl-Z, =bg= and =fg= work on both. A command that
+handles Ctrl-C decides for itself whether to end. In a script, Ctrl-C also
+ends a run started with =&=, which a shell spares other commands.
+
+Closing the terminal leaves the run going, as =nohup= does. The command
+starts with =SIGHUP= ignored, and =bless= still finishes the log and the
+receipt. Slurm ends every process of a step when the terminal of
+=srun --pty= closes. Use =sbatch= for a run that has to outlast it.
+
+=bless= forwards a =SIGTERM= or =SIGINT= that another process sends to it.
+
+| Where =bless= runs          | What gets the signal                            |
+|-----------------------------+-------------------------------------------------|
+| Without a terminal          | The command and every process in its group      |
+| First in a job at a prompt  | The whole job, including the rest of a pipeline |
+| Anywhere else at a terminal | The command                                     |
+
+At a terminal the =SIGKILL= after the grace period goes to the command alone.
+
 * Exit codes
 
 =bless= passes through the exit code of the wrapped command. If the command
-exits with code 42, =bless= exits with code 42.
+exits with code 42, =bless= exits with code 42. A command that a signal ended
+gives 128 plus the number of the signal.
+
+After an interrupt =bless= itself ends by =SIGINT=. The shell shows 130, and
+a script or loop around =bless= stops, as it does without =bless=.
 
 A capture error takes precedence over the child status. The command
 reports the error on stderr and returns 1. Invalid command-line syntax

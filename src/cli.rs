@@ -55,7 +55,7 @@ pub(crate) struct Cli {
     #[arg(long = "redact-env", value_name = "VAR")]
     pub redact_env: Vec<String>,
 
-    /// Seconds to wait after forwarding SIGTERM to the child process group before SIGKILL
+    /// Seconds to wait after forwarding SIGTERM to the command before SIGKILL
     #[arg(long, default_value_t = 10, value_name = "SECS")]
     pub term_grace_secs: u64,
 
