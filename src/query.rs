@@ -46,12 +46,23 @@ pub(crate) async fn run(query: &QueryCommand, cli: &Cli) -> Result<(), BlessErro
     if let QueryCommand::Pack { input, output } = query {
         return crate::verify::pack(input, cli.dir.as_deref(), output);
     }
-    if let QueryCommand::Receipt { path, json } = query {
+    if let QueryCommand::Receipt {
+        path,
+        json,
+        annotations,
+    } = query
+    {
         #[cfg(feature = "mongodb")]
         if cli.use_mongodb {
             return Err(BlessError::Config(
                 "--use-mongodb cannot be combined with `receipt`".into(),
             ));
+        }
+        if *annotations {
+            let notes = crate::receipt::read_annotations(path)?;
+            let text = serde_json::to_string_pretty(notes.entries()).map_err(io::Error::other)?;
+            println!("{text}");
+            return Ok(());
         }
         let receipt = crate::receipt::read_receipt_file(path)?;
         if *json {

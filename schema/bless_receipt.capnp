@@ -38,6 +38,12 @@ struct SlurmMeta {
   clusterName @9 :Text;
 }
 
+# One literal note from the operator. Keys are unique within a receipt.
+struct Annotation {
+  key @0 :Text;
+  value @1 :Text;
+}
+
 struct RunReceipt {
   schemaVersion @0 :UInt32;
   runUuid @1 :Text;
@@ -65,4 +71,7 @@ struct RunReceipt {
   scrubbedEnv @17 :List(Text);
   # Variable names (never values) redacted from captured logs and receipt args.
   redactedEnv @18 :List(Text);
+  # Private claims by the operator, absent when none were given. Summaries and
+  # exported events leave them out, and they never identify a run.
+  annotations @19 :List(Annotation);
 }

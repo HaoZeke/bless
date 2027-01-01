@@ -12,6 +12,7 @@ use std::path::Path;
 
 use sha2::{Digest, Sha256};
 
+use crate::annotations::Annotations;
 use crate::bless_receipt_capnp::{self, run_receipt};
 use crate::error::BlessError;
 use crate::logger::GzipFile;
@@ -296,8 +297,9 @@ fn validate_receipt(receipt: &RunReceipt) -> Result<(), BlessError> {
     Ok(())
 }
 
-/// Encode a validated [`RunReceipt`] as a single unpacked Cap'n Proto frame.
-pub fn encode_receipt(receipt: &RunReceipt) -> Result<Vec<u8>, BlessError> {
+/// Encode a validated [`RunReceipt`] and the operator's notes as a single
+/// unpacked Cap'n Proto frame.
+pub fn encode_receipt(receipt: &RunReceipt, notes: &Annotations) -> Result<Vec<u8>, BlessError> {
     validate_receipt(receipt)?;
 
     let mut message = capnp::message::Builder::new_default();
@@ -382,6 +384,16 @@ pub fn encode_receipt(receipt: &RunReceipt) -> Result<Vec<u8>, BlessError> {
                 redacted_b.set(i as u32, name.as_str());
             }
         }
+
+        let entries = notes.entries();
+        if !entries.is_empty() {
+            let mut notes_b = root.reborrow().init_annotations(entries.len() as u32);
+            for (i, (key, value)) in entries.iter().enumerate() {
+                let mut item = notes_b.reborrow().get(i as u32);
+                item.set_key(key);
+                item.set_value(value);
+            }
+        }
     }
 
     let mut buf = Vec::new();
@@ -452,8 +464,13 @@ fn read_text_list(
 }
 
 /// Decode and validate a single unpacked Cap'n Proto `RunReceipt` frame under
-/// strict `CAPNP-01` limits. Never falls back to JSON.
+/// strict `CAPNP-01` limits. Never falls back to JSON. The result leaves out
+/// the operator's notes, so no summary built from it can carry them.
 pub fn decode_receipt(bytes: &[u8]) -> Result<RunReceipt, BlessError> {
+    decode_frame(bytes).map(|(receipt, _)| receipt)
+}
+
+fn decode_frame(bytes: &[u8]) -> Result<(RunReceipt, Annotations), BlessError> {
     if bytes.is_empty() {
         return Err(BlessError::Config("receipt frame is empty".into()));
     }
@@ -593,6 +610,18 @@ pub fn decode_receipt(bytes: &[u8]) -> Result<RunReceipt, BlessError> {
         root.get_redacted_env(),
     )?;
 
+    let list = root
+        .get_annotations()
+        .map_err(|e| BlessError::Config(format!("invalid annotations in receipt: {e}")))?;
+    let mut notes = Annotations::default();
+    for (i, item) in list.iter().enumerate() {
+        let key = read_optional_text("annotations.key", item.get_key())?;
+        let value = read_optional_text("annotations.value", item.get_value())?;
+        notes.insert(&key, &value).map_err(|reason| {
+            BlessError::Config(format!("receipt annotation {} {reason}", i + 1))
+        })?;
+    }
+
     let receipt = RunReceipt {
         schema_version,
         run_uuid,
@@ -613,12 +642,16 @@ pub fn decode_receipt(bytes: &[u8]) -> Result<RunReceipt, BlessError> {
         redacted_env,
     };
     validate_receipt(&receipt)?;
-    Ok(receipt)
+    Ok((receipt, notes))
 }
 
 /// Atomically write a Cap'n Proto `RunReceipt` to `path` without following symlinks.
-pub fn write_receipt_file(path: &Path, receipt: &RunReceipt) -> Result<(), BlessError> {
-    let bytes = encode_receipt(receipt)?;
+pub fn write_receipt_file(
+    path: &Path,
+    receipt: &RunReceipt,
+    notes: &Annotations,
+) -> Result<(), BlessError> {
+    let bytes = encode_receipt(receipt, notes)?;
     // A valid frame must also fit the reader's traversal budget.
     decode_receipt(&bytes)?;
     safe_fs::publish_new(path, |file| file.write_all(&bytes))?;
@@ -629,6 +662,12 @@ pub fn write_receipt_file(path: &Path, receipt: &RunReceipt) -> Result<(), Bless
 pub fn read_receipt_file(path: &Path) -> Result<RunReceipt, BlessError> {
     let bytes = safe_fs::read_bounded_nofollow(path, MAX_RECEIPT_BYTES)?;
     decode_receipt(&bytes)
+}
+
+/// Read the operator's notes from a receipt that is valid as a whole.
+pub fn read_annotations(path: &Path) -> Result<Annotations, BlessError> {
+    let bytes = safe_fs::read_bounded_nofollow(path, MAX_RECEIPT_BYTES)?;
+    decode_frame(&bytes).map(|(_, notes)| notes)
 }
 
 /// Format a 32-byte digest as 64 lowercase hexadecimal characters.
@@ -771,6 +810,10 @@ mod tests {
     use std::path::PathBuf;
 
     const TEST_UUID: &str = "11111111-2222-3333-4444-555555555555";
+
+    fn encode_receipt(receipt: &RunReceipt) -> Result<Vec<u8>, BlessError> {
+        super::encode_receipt(receipt, &Annotations::default())
+    }
 
     fn sample_receipt() -> RunReceipt {
         RunReceipt {
@@ -971,6 +1014,49 @@ mod tests {
     }
 
     #[test]
+    fn a_long_command_line_leaves_room_for_every_note() {
+        let mut receipt = sample_receipt();
+        receipt.args.push("x".repeat(32 * 1024));
+        let mut notes = Annotations::default();
+        for key in ["a", "b", "c", "d", "e", "f", "g", "h"] {
+            notes.insert(key, &"x".repeat(1023)).unwrap();
+        }
+        let bytes = super::encode_receipt(&receipt, &notes).unwrap();
+        let (run, kept) = decode_frame(&bytes).unwrap();
+        assert_eq!(run, receipt);
+        assert_eq!(kept.entries(), notes.entries());
+    }
+
+    #[test]
+    fn rejects_annotations_that_bless_never_writes() {
+        for entries in [
+            &[("", "value")][..],
+            &[("key", "two\nlines")],
+            &[("key", "one"), ("key", "two")],
+        ] {
+            let mut message = capnp::message::Builder::new_default();
+            let mut root = message.init_root::<run_receipt::Builder>();
+            root.set_schema_version(RECEIPT_SCHEMA_VERSION);
+            root.set_run_uuid(TEST_UUID);
+            root.set_label("lab");
+            root.set_command("true");
+            root.set_hostname("host");
+            root.set_started_at("2026-12-29T10:00:00Z");
+            root.set_finished_at("2026-12-29T10:00:00Z");
+            let mut list = root.init_annotations(entries.len() as u32);
+            for (i, &(key, value)) in entries.iter().enumerate() {
+                let mut item = list.reborrow().get(i as u32);
+                item.set_key(key);
+                item.set_value(value);
+            }
+            let mut bytes = Vec::new();
+            capnp::serialize::write_message(&mut bytes, &message).unwrap();
+            let err = decode_receipt(&bytes).unwrap_err();
+            assert!(err.to_string().contains("receipt annotation"), "{err}");
+        }
+    }
+
+    #[test]
     fn rejects_untrimmed_or_control_char_identifiers() {
         let mut bad = sample_receipt();
         bad.label = " leading".into();
@@ -1040,7 +1126,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let path: PathBuf = dir.path().join("run.capnp.bin");
         let receipt = sample_receipt();
-        write_receipt_file(&path, &receipt).unwrap();
+        write_receipt_file(&path, &receipt, &Annotations::default()).unwrap();
         let loaded = read_receipt_file(&path).unwrap();
         assert_eq!(loaded, receipt);
 

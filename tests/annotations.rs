@@ -5,9 +5,12 @@ use flate2::read::GzDecoder;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::fs;
-use std::io::Read;
+use std::io::{self, Read, Write};
+use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
+use std::os::unix::process::CommandExt;
 use std::path::Path;
-use std::process::{Command, Output};
+use std::process::{Command, Output, Stdio};
+use std::ptr;
 
 fn run(dir: &Path, args: &[&str]) -> Output {
     Command::new(env!("CARGO_BIN_EXE_bless"))
@@ -187,4 +190,79 @@ fn one_bounded_map_per_receipt() {
     read(dir, &["--receipt", "plain.bin", "--", "true"]);
     let plain = read(dir, &["receipt", "plain.bin", "--annotations"]);
     assert_eq!(serde_json::from_slice::<Value>(&plain).unwrap(), json!({}));
+}
+
+/// Ask for notes in a new session, on `terminal` when there is one.
+fn interactive(dir: &Path, terminal: Option<&OwnedFd>) -> Command {
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_bless"));
+    let terminal = terminal.map(AsRawFd::as_raw_fd);
+    // SAFETY: setsid and ioctl are async-signal-safe and use no shared memory.
+    unsafe {
+        cmd.pre_exec(move || {
+            let attached = libc::setsid() != -1
+                && terminal.is_none_or(|fd| libc::ioctl(fd, libc::TIOCSCTTY as _, 0) != -1);
+            attached.then_some(()).ok_or_else(io::Error::last_os_error)
+        });
+    }
+    cmd.current_dir(dir)
+        .args(["--receipt", "run.bin", "--interactive"]);
+    cmd
+}
+
+#[test]
+fn typed_notes_leave_standard_input_to_the_command() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path();
+    let (mut near, mut far) = (-1, -1);
+    // SAFETY: openpty sets both descriptors, and each one gets a single owner.
+    let (mut keyboard, terminal) = unsafe {
+        let none = ptr::null_mut();
+        let rc = libc::openpty(&mut near, &mut far, none, ptr::null_mut(), ptr::null_mut());
+        assert_eq!(rc, 0, "{}", io::Error::last_os_error());
+        (fs::File::from_raw_fd(near), OwnedFd::from_raw_fd(far))
+    };
+    keyboard
+        .write_all(b"no separator\ncase=run-note-private\nmode=$(touch unexpected)\n\n")
+        .unwrap();
+    let mut child = interactive(dir, Some(&terminal))
+        .args(["--meta", "revision=abc", "--", "cat"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut stdin = child.stdin.take().unwrap();
+    stdin.write_all(b"from the pipe\n").unwrap();
+    drop(stdin);
+    let out = child.wait_with_output().unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert!(String::from_utf8_lossy(&out.stdout).contains("from the pipe"));
+    private(&out.stdout);
+    private(&out.stderr);
+    assert!(!dir.join("unexpected").exists());
+    let notes = read(dir, &["receipt", "run.bin", "--annotations"]);
+    assert_eq!(
+        serde_json::from_slice::<Value>(&notes).unwrap(),
+        json!({
+            "revision": "abc",
+            "case": "run-note-private",
+            "mode": "$(touch unexpected)",
+        })
+    );
+}
+
+#[test]
+fn questions_need_a_terminal() {
+    let tmp = tempfile::tempdir().unwrap();
+    let out = interactive(tmp.path(), None)
+        .args(["--", "touch", "started"])
+        .output()
+        .unwrap();
+    assert!(!out.status.success());
+    assert!(String::from_utf8_lossy(&out.stderr).contains("controlling terminal"));
+    assert_eq!(fs::read_dir(tmp.path()).unwrap().count(), 0);
 }
