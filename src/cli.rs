@@ -2,7 +2,8 @@ use std::path::PathBuf;
 
 use clap::{Parser, Subcommand, ValueEnum};
 
-#[derive(Debug, Clone, ValueEnum, Default)]
+#[derive(Debug, Clone, ValueEnum, Default, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub(crate) enum OutputFormat {
     #[default]
     Log,
@@ -17,6 +18,14 @@ pub(crate) enum OutputFormat {
     subcommand_negates_reqs = true
 )]
 pub(crate) struct Cli {
+    /// Load capture defaults from this JSON file only
+    #[arg(long, value_name = "PATH")]
+    pub config: Option<PathBuf>,
+
+    /// Working directory of the command. Output paths stay relative to the caller
+    #[arg(long, value_name = "DIR")]
+    pub cwd: Option<PathBuf>,
+
     /// Label for the run
     #[arg(long, default_value = "default_label")]
     pub label: String,

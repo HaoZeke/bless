@@ -207,6 +207,15 @@ pub async fn run_command_with_options(
     args: &[String],
     opts: &RunOptions,
 ) -> Result<RunResult, BlessError> {
+    run_in_directory(command, args, opts, None).await
+}
+
+pub(crate) async fn run_in_directory(
+    command: &str,
+    args: &[String],
+    opts: &RunOptions,
+    cwd: Option<&std::path::Path>,
+) -> Result<RunResult, BlessError> {
     let scrubbed = normalize_scrub_env(&opts.scrub_env)?;
 
     // Register Unix termination handlers before spawning so a SIGTERM/SIGINT
@@ -219,6 +228,9 @@ pub async fn run_command_with_options(
     // argv is passed through as a vector. Bless does not join it into a shell
     // command, so arguments that look like flags stay arguments of `command`.
     let mut cmd = Command::new(command);
+    if let Some(cwd) = cwd {
+        cmd.current_dir(cwd);
+    }
     cmd.args(args)
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())

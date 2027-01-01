@@ -9,7 +9,6 @@
 use std::process::ExitCode;
 use std::time::{Duration, Instant, SystemTime};
 
-use clap::Parser;
 use log::{error, trace};
 use uuid::Uuid;
 
@@ -25,7 +24,7 @@ use crate::receipt::{
     RECEIPT_SCHEMA_VERSION,
 };
 use crate::runner::{
-    exit_code_from_status, normalize_scrub_env, run_command_with_options, signal_from_status,
+    exit_code_from_status, normalize_scrub_env, run_in_directory, signal_from_status,
     Redactor, RunOptions,
 };
 #[cfg(feature = "mongodb")]
@@ -45,6 +44,7 @@ pub(crate) mod query;
 pub(crate) mod receipt;
 pub mod runner;
 pub(crate) mod safe_fs;
+pub(crate) mod settings;
 pub(crate) mod storage_backends;
 pub(crate) mod verify;
 pub(crate) mod when;
@@ -142,7 +142,7 @@ fn watch_auxiliary_signals() {
 
 /// Parse CLI arguments and run the selected bless command.
 pub fn run() -> Result<ExitCode, BlessError> {
-    let cli = Cli::parse();
+    let cli = settings::parse()?;
     run_parsed(cli)
 }
 
@@ -317,7 +317,7 @@ async fn run_local(
 
     let start_time = SystemTime::now();
     let start_instant = Instant::now();
-    let run_result = match run_command_with_options(command, args, &run_opts).await {
+    let run_result = match run_in_directory(command, args, &run_opts, cli.cwd.as_deref()).await {
         Ok(res) => {
             if !res.status.success() {
                 error!(
