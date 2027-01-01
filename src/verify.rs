@@ -21,12 +21,8 @@ struct Inventory {
 }
 
 impl Inventory {
-    fn job_id(&self) -> Option<&str> {
-        self.receipt
-            .slurm
-            .as_ref()
-            .map(|s| s.job_id.as_str())
-            .filter(|id| !id.is_empty())
+    fn slurm(&self, field: fn(&receipt::SlurmMeta) -> &String) -> Option<&str> {
+        self.receipt.slurm.as_ref().map(field).map(String::as_str).filter(|v| !v.is_empty())
     }
 
     fn print(&self, json: bool) {
@@ -47,9 +43,21 @@ impl Inventory {
             println!(
                 "{}",
                 serde_json::json!({
+                    "summary_version": 1,
                     "receipt_sha256": self.digest,
+                    "label": self.receipt.label,
+                    "started_at": self.receipt.started_at,
+                    "finished_at": self.receipt.finished_at,
+                    "duration_ms": self.receipt.duration_ms,
+                    "max_rss_kib": self.receipt.max_rss_kib,
+                    "signal": self.receipt.signal,
+                    "signaled_by_bless": self.receipt.signaled_by_bless,
+                    "array_job_id": self.slurm(|s| &s.array_job_id),
+                    "array_task_id": self.slurm(|s| &s.array_task_id),
+                    "step_id": self.slurm(|s| &s.step_id),
+                    "partition": self.slurm(|s| &s.partition),
                     "run_uuid": self.receipt.run_uuid,
-                    "job_id": self.job_id(),
+                    "job_id": self.slurm(|s| &s.job_id),
                     "exit_code": self.receipt.exit_code,
                     "logs": logs,
                 })
@@ -57,7 +65,7 @@ impl Inventory {
         } else {
             println!("receipt_sha256\t{}", self.digest);
             println!("run_uuid\t{}", self.receipt.run_uuid);
-            println!("job_id\t{}", self.job_id().unwrap_or("-"));
+            println!("job_id\t{}", self.slurm(|s| &s.job_id).unwrap_or("-"));
             println!("exit_code\t{}", self.receipt.exit_code);
             for log in &self.receipt.logs {
                 println!(
@@ -89,7 +97,6 @@ fn local_name(path: &str) -> Result<&str, BlessError> {
 fn load(input: &ReceiptFiles) -> Result<Inventory, BlessError> {
     let path = &input.path;
     let expected = input.receipt_sha256.as_deref();
-    let job_id = input.job_id.as_deref();
     let bytes = safe_fs::read_bounded_nofollow(path, receipt::MAX_RECEIPT_BYTES)?;
     let digest = hex_sha256(&Sha256::digest(&bytes).into());
     if expected.is_some_and(|pin| !digest.eq_ignore_ascii_case(pin)) {
@@ -100,14 +107,20 @@ fn load(input: &ReceiptFiles) -> Result<Inventory, BlessError> {
         bytes,
         digest,
     };
-    if job_id.is_some() && run.job_id() != job_id {
-        return Err(BlessError::Config("Slurm job ID mismatch".into()));
-    }
-    if run
-        .job_id()
-        .is_some_and(|id| id.chars().any(char::is_control))
-    {
-        return Err(BlessError::Config("invalid Slurm job ID".into()));
+    let pins = [
+        ("run UUID", input.run_uuid.as_deref(), Some(run.receipt.run_uuid.as_str())),
+        ("Slurm job ID", input.job_id.as_deref(), run.slurm(|s| &s.job_id)),
+        ("array job ID", input.array_job_id.as_deref(), run.slurm(|s| &s.array_job_id)),
+        ("array task ID", input.array_task_id.as_deref(), run.slurm(|s| &s.array_task_id)),
+        ("step ID", input.step_id.as_deref(), run.slurm(|s| &s.step_id)),
+    ];
+    for (name, pin, actual) in pins {
+        if actual.is_some_and(|id| id.chars().any(char::is_control)) {
+            return Err(BlessError::Config(format!("invalid {name}")));
+        }
+        if pin.is_some() && pin != actual {
+            return Err(BlessError::Config(format!("{name} mismatch")));
+        }
     }
     let mut seen = HashSet::new();
     let mut streams: [Option<(String, usize)>; 3] = [None, None, None];

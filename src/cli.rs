@@ -137,6 +137,18 @@ pub(crate) struct ReceiptFiles {
     /// Require the exact Slurm job ID
     #[arg(long)]
     pub job_id: Option<String>,
+    /// Require the parent job of this array
+    #[arg(long)]
+    pub array_job_id: Option<String>,
+    /// Require this exact task in the array
+    #[arg(long)]
+    pub array_task_id: Option<String>,
+    /// Require this Slurm step (including batch or extern)
+    #[arg(long)]
+    pub step_id: Option<String>,
+    /// Require the full UUID of this capture
+    #[arg(long)]
+    pub run_uuid: Option<String>,
     /// Require this externally recorded SHA-256 of the binary receipt
     #[arg(long, value_name = "HEX")]
     pub receipt_sha256: Option<String>,
