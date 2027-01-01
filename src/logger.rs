@@ -1,6 +1,7 @@
 use crate::cli::OutputFormat;
 use crate::error::BlessError;
 use crate::storage_backends::gzip::GzipLogWrapper;
+use crate::when;
 use log::Log;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -33,39 +34,47 @@ pub struct GzipFile {
 }
 
 impl LoggerHandles {
+    fn writers(&self) -> impl Iterator<Item = &GzipLogWrapper> {
+        [
+            self.gzip_logger.as_deref(),
+            self.stdout_gzip.as_deref(),
+            self.stderr_gzip.as_deref(),
+        ]
+        .into_iter()
+        .flatten()
+    }
+
+    pub fn rotate_at(&self, limit: std::num::NonZeroU64) {
+        for writer in self.writers() {
+            writer.rotate_at(limit);
+        }
+    }
+
     pub fn finish_all(&self) -> Result<(), BlessError> {
-        if let Some(ref logger) = self.gzip_logger {
-            logger.finish()?;
+        let mut failure = None;
+        for writer in self.writers() {
+            if let Err(err) = writer.finish() {
+                failure.get_or_insert(err);
+            }
         }
-        if let Some(ref logger) = self.stdout_gzip {
-            logger.finish()?;
-        }
-        if let Some(ref logger) = self.stderr_gzip {
-            logger.finish()?;
-        }
-        Ok(())
+        failure.map_or(Ok(()), |err| Err(err.into()))
+    }
+
+    pub fn digests(&self) -> impl Iterator<Item = (u64, [u8; 32])> + '_ {
+        self.writers().flat_map(GzipLogWrapper::digests)
     }
 
     /// Gzip paths this logger created. Empty for `-o -`.
     pub fn gzip_files(&self) -> Vec<GzipFile> {
         let mut files = Vec::new();
-        if let Some(ref logger) = self.gzip_logger {
-            files.push(GzipFile {
-                path: logger.path().to_path_buf(),
-                stream: None,
-            });
-        }
-        if let Some(ref logger) = self.stdout_gzip {
-            files.push(GzipFile {
-                path: logger.path().to_path_buf(),
-                stream: Some("stdout"),
-            });
-        }
-        if let Some(ref logger) = self.stderr_gzip {
-            files.push(GzipFile {
-                path: logger.path().to_path_buf(),
-                stream: Some("stderr"),
-            });
+        for (logger, stream) in [
+            (self.gzip_logger.as_deref(), None),
+            (self.stdout_gzip.as_deref(), Some("stdout")),
+            (self.stderr_gzip.as_deref(), Some("stderr")),
+        ] {
+            if let Some(writer) = logger {
+                files.extend(writer.paths().map(|path| GzipFile { path, stream }));
+            }
         }
         files
     }
@@ -163,6 +172,47 @@ pub(crate) fn resolve_log_targets(config: &LoggerConfig) -> LogTargets {
     }
 }
 
+/// Check aliases before creating any log or starting the command. Compare
+/// the parent directory identities even when the final files do not exist.
+pub(crate) fn check_receipt_target(
+    config: &LoggerConfig,
+    receipt: &Path,
+    rotates: bool,
+) -> Result<(), BlessError> {
+    use crate::safe_fs::{parent_dir, require_new};
+    if config.output.is_none() {
+        validate_default_label_names(config)?;
+        if let Some(dir) = config.dir {
+            fs::create_dir_all(dir)?;
+        }
+    }
+    require_new(receipt)?;
+    let name = receipt
+        .file_name()
+        .ok_or_else(|| BlessError::Config("expected a receipt filename".into()))?;
+    let parent = fs::canonicalize(parent_dir(receipt))?;
+    let check = |log: &Path| -> Result<(), BlessError> {
+        use crate::storage_backends::gzip::{part_number, part_path};
+        let part = part_number(&name.to_string_lossy());
+        let matches = log.file_name() == Some(name)
+            || (rotates && part > 1 && part_path(log, part).file_name() == Some(name));
+        if matches && fs::canonicalize(parent_dir(log))? == parent {
+            return Err(BlessError::Config(
+                "the receipt and each log require distinct paths".into(),
+            ));
+        }
+        Ok(())
+    };
+    match resolve_log_targets(config) {
+        LogTargets::StdoutOnly => Ok(()),
+        LogTargets::SingleFile(path) => check(&path),
+        LogTargets::Split { stdout, stderr } => {
+            check(&stdout)?;
+            check(&stderr)
+        }
+    }
+}
+
 fn validate_log_name(name: &str) -> Result<(), BlessError> {
     let path = Path::new(name);
     let single = path.components().count() == 1
@@ -252,7 +302,7 @@ pub fn setup_logger_with_extra(
     let stdout_dispatch = fern::Dispatch::new()
         .format(move |out, message, record| match format {
             OutputFormat::Jsonl => {
-                let ts = humantime::format_rfc3339_seconds(SystemTime::now()).to_string();
+                let ts = when::rfc3339(SystemTime::now());
                 let json = serde_json::json!({
                     "ts": ts,
                     "level": record.level().to_string(),
@@ -266,7 +316,7 @@ pub fn setup_logger_with_extra(
                 } else {
                     out.finish(format_args!(
                         "[{} {}] {}",
-                        humantime::format_rfc3339_seconds(SystemTime::now()),
+                        when::rfc3339(SystemTime::now()),
                         record.level(),
                         message
                     ));

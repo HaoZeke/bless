@@ -2,7 +2,8 @@ use std::path::PathBuf;
 
 use clap::{Parser, Subcommand, ValueEnum};
 
-#[derive(Debug, Clone, ValueEnum, Default)]
+#[derive(Debug, Clone, ValueEnum, Default, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub(crate) enum OutputFormat {
     #[default]
     Log,
@@ -17,6 +18,14 @@ pub(crate) enum OutputFormat {
     subcommand_negates_reqs = true
 )]
 pub(crate) struct Cli {
+    /// Load capture defaults from this JSON file only
+    #[arg(long, value_name = "PATH")]
+    pub config: Option<PathBuf>,
+
+    /// Working directory of the command. Output paths stay relative to the caller
+    #[arg(long, value_name = "DIR")]
+    pub cwd: Option<PathBuf>,
+
     /// Label for the run
     #[arg(long, default_value = "default_label")]
     pub label: String,
@@ -33,7 +42,7 @@ pub(crate) struct Cli {
     #[arg(long = "scrub-env", value_name = "VAR")]
     pub scrub_env: Vec<String>,
 
-    /// Keep VAR in the child environment, but redact its value in captured logs (repeatable)
+    /// Mask a single-line UTF-8 value in captured logs and keep VAR in the child (repeatable)
     #[arg(long = "redact-env", value_name = "VAR")]
     pub redact_env: Vec<String>,
 
@@ -78,6 +87,10 @@ pub(crate) struct Cli {
     #[arg(short, long)]
     pub output: Option<String>,
 
+    /// Rotate each local gzip stream between records at this uncompressed byte limit
+    #[arg(long, value_name = "BYTES")]
+    pub rotate_bytes: Option<std::num::NonZeroU64>,
+
     /// Write separate stdout/stderr gzip files
     #[arg(long)]
     pub split: bool,
@@ -102,7 +115,7 @@ pub(crate) struct Cli {
     #[arg(long, requires = "remote")]
     pub local: bool,
 
-    /// Query stored runs (`ls`, `show`, `fetch`, `receipt`) instead of wrapping a command
+    /// Query stored runs (`ls`, `show`, `fetch`, `receipt`, `verify`, `pack`) instead of wrapping a command
     #[command(subcommand)]
     pub query: Option<QueryCommand>,
 
@@ -115,6 +128,30 @@ pub(crate) struct Cli {
     #[cfg(not(feature = "serve"))]
     #[arg(required = true, last = true, num_args = 1..)]
     pub command: Vec<String>,
+}
+
+#[derive(clap::Args, Debug, Clone, PartialEq, Eq)]
+pub(crate) struct ReceiptFiles {
+    /// Binary receipt file. Logs are read beside it or under --dir
+    pub path: PathBuf,
+    /// Require the exact Slurm job ID
+    #[arg(long)]
+    pub job_id: Option<String>,
+    /// Require the parent job of this array
+    #[arg(long)]
+    pub array_job_id: Option<String>,
+    /// Require this exact task in the array
+    #[arg(long)]
+    pub array_task_id: Option<String>,
+    /// Require this Slurm step (including batch or extern)
+    #[arg(long)]
+    pub step_id: Option<String>,
+    /// Require the full UUID of this capture
+    #[arg(long)]
+    pub run_uuid: Option<String>,
+    /// Require this externally recorded SHA-256 of the binary receipt
+    #[arg(long, value_name = "HEX")]
+    pub receipt_sha256: Option<String>,
 }
 
 /// Inspect gzip runs or Cap'n Proto receipts, or MongoDB with `--use-mongodb`.
@@ -137,6 +174,22 @@ pub(crate) enum QueryCommand {
         /// `{uuid}_stderr.log.gz` when the run is split.
         #[arg(short, long)]
         output: Option<String>,
+    },
+    /// Export a binary receipt and its verified logs to a new tar.gz file
+    Pack {
+        #[command(flatten)]
+        input: ReceiptFiles,
+        /// Destination archive
+        #[arg(short, long, value_name = "FILE")]
+        output: PathBuf,
+    },
+    /// Check local log sizes and SHA-256 hashes against a binary receipt
+    Verify {
+        #[command(flatten)]
+        input: ReceiptFiles,
+        /// Print a compact JSON summary without the command or host
+        #[arg(long)]
+        json: bool,
     },
     /// Decode and inspect a Cap'n Proto RunReceipt file
     Receipt {

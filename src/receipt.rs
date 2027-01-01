@@ -7,7 +7,7 @@
 //! validation, and zero fallback from binary to JSON).
 
 use std::fmt::Write as _;
-use std::io::{self, Cursor, Read};
+use std::io::{self, Cursor, Read, Write};
 use std::path::Path;
 
 use sha2::{Digest, Sha256};
@@ -618,7 +618,9 @@ pub fn decode_receipt(bytes: &[u8]) -> Result<RunReceipt, BlessError> {
 /// Atomically write a Cap'n Proto `RunReceipt` to `path` without following symlinks.
 pub fn write_receipt_file(path: &Path, receipt: &RunReceipt) -> Result<(), BlessError> {
     let bytes = encode_receipt(receipt)?;
-    safe_fs::write_atomic_nofollow(path, &bytes)?;
+    // A valid frame must also fit the reader's traversal budget.
+    decode_receipt(&bytes)?;
+    safe_fs::publish_new(path, |file| file.write_all(&bytes))?;
     Ok(())
 }
 
