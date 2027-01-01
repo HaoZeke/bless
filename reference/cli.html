@@ -178,6 +178,8 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#dir-dir"><code class="docutils literal notranslate"><span class="pre">--dir</span> <span class="pre">&lt;DIR&gt;</span></code></a></li>
 <li><a class="reference internal" href="#export-run-uuid"><code class="docutils literal notranslate"><span class="pre">--export-run-uuid</span></code></a></li>
 <li><a class="reference internal" href="#receipt-path"><code class="docutils literal notranslate"><span class="pre">--receipt</span> <span class="pre">&lt;PATH&gt;</span></code></a></li>
+<li><a class="reference internal" href="#meta-key-value"><code class="docutils literal notranslate"><span class="pre">--meta</span> <span class="pre">&lt;KEY=VALUE&gt;</span></code></a></li>
+<li><a class="reference internal" href="#i-interactive"><code class="docutils literal notranslate"><span class="pre">-i,</span> <span class="pre">--interactive</span></code></a></li>
 <li><a class="reference internal" href="#scrub-env-var"><code class="docutils literal notranslate"><span class="pre">--scrub-env</span> <span class="pre">&lt;VAR&gt;</span></code></a></li>
 <li><a class="reference internal" href="#redact-env-var"><code class="docutils literal notranslate"><span class="pre">--redact-env</span> <span class="pre">&lt;VAR&gt;</span></code></a></li>
 <li><a class="reference internal" href="#term-grace-secs-secs"><code class="docutils literal notranslate"><span class="pre">--term-grace-secs</span> <span class="pre">&lt;SECS&gt;</span></code></a></li>
@@ -192,7 +194,7 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#ls"><code class="docutils literal notranslate"><span class="pre">ls</span></code></a></li>
 <li><a class="reference internal" href="#show-id"><code class="docutils literal notranslate"><span class="pre">show</span> <span class="pre">&lt;id&gt;</span></code></a></li>
 <li><a class="reference internal" href="#fetch-id"><code class="docutils literal notranslate"><span class="pre">fetch</span> <span class="pre">&lt;id&gt;</span></code></a></li>
-<li><a class="reference internal" href="#receipt-path-json"><code class="docutils literal notranslate"><span class="pre">receipt</span> <span class="pre">&lt;PATH&gt;</span> <span class="pre">[--json]</span></code></a></li>
+<li><a class="reference internal" href="#receipt-path-json-annotations"><code class="docutils literal notranslate"><span class="pre">receipt</span> <span class="pre">&lt;PATH&gt;</span> <span class="pre">[--json</span> <span class="pre">|</span> <span class="pre">--annotations]</span></code></a></li>
 <li><a class="reference internal" href="#verify-path-and-pack-path-o-file"><code class="docutils literal notranslate"><span class="pre">verify</span> <span class="pre">PATH</span></code> and <code class="docutils literal notranslate"><span class="pre">pack</span> <span class="pre">PATH</span> <span class="pre">-o</span> <span class="pre">FILE</span></code></a></li>
 </ul>
 </li>
@@ -209,6 +211,7 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#local"><code class="docutils literal notranslate"><span class="pre">--local</span></code></a></li>
 </ul>
 </li>
+<li><a class="reference internal" href="#terminals-and-signals">Terminals and signals</a></li>
 <li><a class="reference internal" href="#exit-codes">Exit codes</a></li>
 </ul>
 </div><a class="js-repo-stats repo-stats flex items-center" href="https://github.com/HaoZeke/bless"
@@ -272,10 +275,11 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="3"><span class="n">bless</span> <span class="p">[</span><span class="o">--</span><span class="nb">dir</span> <span class="n">DIR</span><span class="p">]</span> <span class="n">ls</span>
 </span><span data-line="4"><span class="n">bless</span> <span class="p">[</span><span class="o">--</span><span class="nb">dir</span> <span class="n">DIR</span><span class="p">]</span> <span class="n">show</span> <span class="o">&lt;</span><span class="nb">id</span><span class="o">&gt;</span>
 </span><span data-line="5"><span class="n">bless</span> <span class="p">[</span><span class="o">--</span><span class="nb">dir</span> <span class="n">DIR</span><span class="p">]</span> <span class="n">fetch</span> <span class="o">&lt;</span><span class="nb">id</span><span class="o">&gt;</span> <span class="p">[</span><span class="o">-</span><span class="n">o</span> <span class="n">PATH</span><span class="p">]</span>
-</span><span data-line="6"><span class="n">bless</span> <span class="n">receipt</span> <span class="o">&lt;</span><span class="n">PATH</span><span class="o">&gt;</span> <span class="p">[</span><span class="o">--</span><span class="n">json</span><span class="p">]</span>
+</span><span data-line="6"><span class="n">bless</span> <span class="n">receipt</span> <span class="o">&lt;</span><span class="n">PATH</span><span class="o">&gt;</span> <span class="p">[</span><span class="o">--</span><span class="n">json</span> <span class="o">|</span> <span class="o">--</span><span class="n">annotations</span><span class="p">]</span>
 </span><span data-line="7"><span class="n">bless</span> <span class="p">[</span><span class="o">--</span><span class="nb">dir</span> <span class="n">DIR</span><span class="p">]</span> <span class="n">verify</span> <span class="o">&lt;</span><span class="n">PATH</span><span class="o">&gt;</span> <span class="p">[</span><span class="o">--</span><span class="n">json</span> <span class="o">|</span> <span class="o">--</span><span class="n">otlp</span><span class="p">]</span> <span class="p">[</span><span class="n">CHECKS</span><span class="p">]</span>
-</span><span data-line="8"><span class="n">bless</span> <span class="n">verify</span> <span class="o">--</span><span class="n">archive</span> <span class="o">&lt;</span><span class="n">FILE</span><span class="o">&gt;</span> <span class="p">[</span><span class="o">--</span><span class="n">json</span> <span class="o">|</span> <span class="o">--</span><span class="n">otlp</span><span class="p">]</span> <span class="p">[</span><span class="n">CHECKS</span><span class="p">]</span>
-</span><span data-line="9"><span class="n">bless</span> <span class="p">[</span><span class="o">--</span><span class="nb">dir</span> <span class="n">DIR</span><span class="p">]</span> <span class="n">pack</span> <span class="o">&lt;</span><span class="n">PATH</span><span class="o">&gt;</span> <span class="o">-</span><span class="n">o</span> <span class="o">&lt;</span><span class="n">FILE</span><span class="o">&gt;</span> <span class="p">[</span><span class="n">CHECKS</span><span class="p">]</span>
+</span><span data-line="8"><span class="n">bless</span> <span class="n">verify</span> <span class="o">&lt;</span><span class="n">PATH</span><span class="o">&gt;</span> <span class="o">--</span><span class="n">ro</span><span class="o">-</span><span class="n">crate</span> <span class="o">--</span><span class="n">software</span><span class="o">-</span><span class="n">url</span> <span class="n">URL</span> <span class="o">--</span><span class="n">software</span><span class="o">-</span><span class="n">version</span> <span class="n">VERSION</span> <span class="p">[</span><span class="o">--</span><span class="n">license</span> <span class="n">URL</span><span class="o">|</span><span class="n">TEXT</span><span class="p">]</span> <span class="p">[</span><span class="n">CHECKS</span><span class="p">]</span>
+</span><span data-line="9"><span class="n">bless</span> <span class="n">verify</span> <span class="o">--</span><span class="n">archive</span> <span class="o">&lt;</span><span class="n">FILE</span><span class="o">&gt;</span> <span class="p">[</span><span class="o">--</span><span class="n">json</span> <span class="o">|</span> <span class="o">--</span><span class="n">otlp</span><span class="p">]</span> <span class="p">[</span><span class="n">CHECKS</span><span class="p">]</span>
+</span><span data-line="10"><span class="n">bless</span> <span class="p">[</span><span class="o">--</span><span class="nb">dir</span> <span class="n">DIR</span><span class="p">]</span> <span class="n">pack</span> <span class="o">&lt;</span><span class="n">PATH</span><span class="o">&gt;</span> <span class="o">-</span><span class="n">o</span> <span class="o">&lt;</span><span class="n">FILE</span><span class="o">&gt;</span> <span class="p">[</span><span class="n">CHECKS</span><span class="p">]</span>
 </span></pre></div>
 </div>
 </section>
@@ -354,6 +358,53 @@ On Unix, new receipts and gzip files grant access only to the owner.
 The receipt can include arguments and paths. Keep it in a directory you
 control.</p>
 </section>
+<section id="meta-key-value">
+<h3><code class="docutils literal notranslate"><span class="pre">--meta</span> <span class="pre">&lt;KEY=VALUE&gt;</span></code><a class="headerlink" href="#meta-key-value" title="Link to this heading">#</a></h3>
+<p>Keep a literal note in the receipt. Repeat the option for more notes. It
+needs a command and <code class="docutils literal notranslate"><span class="pre">--receipt</span></code>. The first equals sign ends the key. The
+values of <code class="docutils literal notranslate"><span class="pre">--redact-env</span></code> variables are masked in a note and refused in a key.</p>
+<div class="table-wrapper docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Part</p></th>
+<th class="head"><p>Limit</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Key</p></td>
+<td><p>Up to 64 letters, digits, <code class="docutils literal notranslate"><span class="pre">_</span></code>, <code class="docutils literal notranslate"><span class="pre">-</span></code> or <code class="docutils literal notranslate"><span class="pre">.</span></code>, with a letter first</p></td>
+</tr>
+<tr class="row-odd"><td><p>Value</p></td>
+<td><p>One line of 1 to 1024 bytes</p></td>
+</tr>
+<tr class="row-even"><td><p>Receipt</p></td>
+<td><p>32 notes with distinct keys, 8192 bytes in total</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>A note outside these limits stops <code class="docutils literal notranslate"><span class="pre">bless</span></code> before the command starts. The
+error gives the position of the note and leaves out its text.</p>
+<p>Only <code class="docutils literal notranslate"><span class="pre">receipt</span> <span class="pre">--annotations</span></code> prints the notes. They stay out of the log
+files, the other views of a receipt, MongoDB and the serve protocol. Other
+users of a machine can read a command line while it runs, so keep
+passwords out of <code class="docutils literal notranslate"><span class="pre">--meta</span></code>.</p>
+</section>
+<section id="i-interactive">
+<h3><code class="docutils literal notranslate"><span class="pre">-i,</span> <span class="pre">--interactive</span></code><a class="headerlink" href="#i-interactive" title="Link to this heading">#</a></h3>
+<p>Ask for notes on the controlling terminal before the command starts. The
+limits of <code class="docutils literal notranslate"><span class="pre">--meta</span></code> apply, and both options can supply notes for one run. A
+refused line is asked again. A blank line starts the command, and the end
+of input cancels it.</p>
+<p>The command keeps its own standard input. <code class="docutils literal notranslate"><span class="pre">bless</span></code> never runs typed text.
+The shell can compute a value:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">bless<span class="w"> </span>--receipt<span class="w"> </span>run.bin<span class="w"> </span><span class="se">\</span>
+</span><span data-line="2"><span class="w">  </span>--meta<span class="w"> </span><span class="s2">"revision=</span><span class="k">$(</span>git<span class="w"> </span>describe<span class="w"> </span>--always<span class="w"> </span>--long<span class="w"> </span>--dirty<span class="w"> </span>--abbrev<span class="o">=</span><span class="m">40</span><span class="k">)</span><span class="s2">"</span><span class="w"> </span>--<span class="w"> </span>./solver
+</span></pre></div>
+</div>
+<p>Git gives the full commit here and adds <code class="docutils literal notranslate"><span class="pre">-dirty</span></code> when a tracked file has
+uncommitted changes. Untracked files are left out of that check.</p>
+</section>
 <section id="scrub-env-var">
 <h3><code class="docutils literal notranslate"><span class="pre">--scrub-env</span> <span class="pre">&lt;VAR&gt;</span></code><a class="headerlink" href="#scrub-env-var" title="Link to this heading">#</a></h3>
 <p>Remove <code class="docutils literal notranslate"><span class="pre">VAR</span></code> from the wrapped child process environment (repeatable;
@@ -370,9 +421,10 @@ variable from the child instead.</p>
 </section>
 <section id="term-grace-secs-secs">
 <h3><code class="docutils literal notranslate"><span class="pre">--term-grace-secs</span> <span class="pre">&lt;SECS&gt;</span></code><a class="headerlink" href="#term-grace-secs-secs" title="Link to this heading">#</a></h3>
-<p>Seconds to wait after forwarding <code class="docutils literal notranslate"><span class="pre">SIGTERM</span></code> to the wrapped child process
-group before escalating to <code class="docutils literal notranslate"><span class="pre">SIGKILL</span></code>. Default: <code class="docutils literal notranslate"><span class="pre">10</span></code>. After child exit,
-<code class="docutils literal notranslate"><span class="pre">bless</span></code> drains remaining pipes, finalizes gzip trailers, writes any
+<p>Seconds the command has to end after <code class="docutils literal notranslate"><span class="pre">bless</span></code> forwards a <code class="docutils literal notranslate"><span class="pre">SIGTERM</span></code> or
+<code class="docutils literal notranslate"><span class="pre">SIGINT</span></code> to it. <code class="docutils literal notranslate"><span class="pre">SIGKILL</span></code> ends it after that. Default: <code class="docutils literal notranslate"><span class="pre">10</span></code>. A further signal
+goes on to the command too, and the time still counts from the first one.
+After child exit, <code class="docutils literal notranslate"><span class="pre">bless</span></code> drains remaining pipes, finalizes gzip trailers, writes any
 <code class="docutils literal notranslate"><span class="pre">--receipt</span></code>, and exits with the child status.</p>
 </section>
 <section id="no-timestamp">
@@ -458,12 +510,14 @@ final part and the contents as well.</p>
 <p>With <code class="docutils literal notranslate"><span class="pre">--use-mongodb</span></code>, downloads the stored <code class="docutils literal notranslate"><span class="pre">gzip_blob</span></code> or streams the
 GridFS object named by <code class="docutils literal notranslate"><span class="pre">gzip_blob_id</span></code>. Requires <code class="docutils literal notranslate"><span class="pre">MONGODB_URI</span></code>.</p>
 </section>
-<section id="receipt-path-json">
-<h3><code class="docutils literal notranslate"><span class="pre">receipt</span> <span class="pre">&lt;PATH&gt;</span> <span class="pre">[--json]</span></code><a class="headerlink" href="#receipt-path-json" title="Link to this heading">#</a></h3>
+<section id="receipt-path-json-annotations">
+<h3><code class="docutils literal notranslate"><span class="pre">receipt</span> <span class="pre">&lt;PATH&gt;</span> <span class="pre">[--json</span> <span class="pre">|</span> <span class="pre">--annotations]</span></code><a class="headerlink" href="#receipt-path-json-annotations" title="Link to this heading">#</a></h3>
 <p>Decode a Cap’n Proto <code class="docutils literal notranslate"><span class="pre">RunReceipt</span></code> file (<code class="docutils literal notranslate"><span class="pre">*.capnp.bin</span></code>) under strict
 bounds (64 KiB frame ceiling, bounded traversal/nesting, zero trailing
 bytes, zero binary-to-JSON fallback) and print key/value TSV fields.
-Pass <code class="docutils literal notranslate"><span class="pre">--json</span></code> for an opt-in JSON inspection projection.</p>
+Pass <code class="docutils literal notranslate"><span class="pre">--json</span></code> for an opt-in JSON inspection projection. Pass
+<code class="docutils literal notranslate"><span class="pre">--annotations</span></code> for the notes alone, as one JSON object sorted by key. The
+object is empty for a receipt without notes.</p>
 </section>
 <section id="verify-path-and-pack-path-o-file">
 <h3><code class="docutils literal notranslate"><span class="pre">verify</span> <span class="pre">PATH</span></code> and <code class="docutils literal notranslate"><span class="pre">pack</span> <span class="pre">PATH</span> <span class="pre">-o</span> <span class="pre">FILE</span></code><a class="headerlink" href="#verify-path-and-pack-path-o-file" title="Link to this heading">#</a></h3>
@@ -560,6 +614,21 @@ paths, labels, hosts, partitions and raw lines. The event uses
 the scheduler fields saved at capture. The collector can add its
 own observation time. The <a class="reference external" href="https://opentelemetry.io/docs/specs/semconv/registry/attributes/log/">record UID convention</a> is in development.
 The <code class="docutils literal notranslate"><span class="pre">bless.*</span></code> attributes belong to this application.</p>
+<p>Pass <code class="docutils literal notranslate"><span class="pre">--ro-crate</span></code> to <code class="docutils literal notranslate"><span class="pre">verify</span></code> for the content of <code class="docutils literal notranslate"><span class="pre">ro-crate-metadata.json</span></code>, which
+makes the directory of the receipt a <a class="reference external" href="https://w3id.org/ro/wfrun/process/0.6">Process Run Crate</a> 0.6. It has:</p>
+<ul class="simple">
+<li><p>the command with its arguments, the start, the end and the exit code or signal</p></li>
+<li><p>the program, with the home page or source that <code class="docutils literal notranslate"><span class="pre">--software-url</span></code> names and its
+<code class="docutils literal notranslate"><span class="pre">--software-version</span></code>. A receipt knows neither, and RO-Crate asks for both</p></li>
+<li><p>the peak memory in KiB</p></li>
+<li><p>each log with its size and SHA-256</p></li>
+<li><p>the SHA-256 of the receipt</p></li>
+<li><p>what <code class="docutils literal notranslate"><span class="pre">--license</span></code> says: the URL of a license, or a sentence on how the run may
+be used. Without the option the crate says that no license is stated</p></li>
+</ul>
+<p>It leaves out the host, the scheduler fields and the notes. The receipt has
+them, so the crate does not list it. The receipt and its logs have to be in one
+directory, so <code class="docutils literal notranslate"><span class="pre">--dir</span></code> and <code class="docutils literal notranslate"><span class="pre">--archive</span></code> do not go with this option.</p>
 <p><code class="docutils literal notranslate"><span class="pre">pack</span></code> writes a new gzip-compressed tar archive. It uses only the original
 binary receipt and the verified gzip files. Each member has a single
 filename, mode 0600 and a fixed timestamp. The output must be a new file.
@@ -634,10 +703,46 @@ explicit <code class="docutils literal notranslate"><span class="pre">-o</span><
 <code class="docutils literal notranslate"><span class="pre">{label}_{uuid}.log.gz</span></code> unless <code class="docutils literal notranslate"><span class="pre">-o</span></code> is set).</p>
 </section>
 </section>
+<section id="terminals-and-signals">
+<h2>Terminals and signals<a class="headerlink" href="#terminals-and-signals" title="Link to this heading">#</a></h2>
+<p>At a terminal the command behaves as it does without <code class="docutils literal notranslate"><span class="pre">bless</span></code>. It reads what
+you type, and Ctrl-C, Ctrl-Z, <code class="docutils literal notranslate"><span class="pre">bg</span></code> and <code class="docutils literal notranslate"><span class="pre">fg</span></code> work on both. A command that
+handles Ctrl-C decides for itself whether to end. In a script, Ctrl-C also
+ends a run started with <code class="docutils literal notranslate"><span class="pre">&amp;</span></code>, which a shell spares other commands.</p>
+<p>Closing the terminal leaves the run going, as <code class="docutils literal notranslate"><span class="pre">nohup</span></code> does. The command
+starts with <code class="docutils literal notranslate"><span class="pre">SIGHUP</span></code> ignored, and <code class="docutils literal notranslate"><span class="pre">bless</span></code> still finishes the log and the
+receipt. Slurm ends every process of a step when the terminal of
+<code class="docutils literal notranslate"><span class="pre">srun</span> <span class="pre">--pty</span></code> closes. Use <code class="docutils literal notranslate"><span class="pre">sbatch</span></code> for a run that has to outlast it.</p>
+<p><code class="docutils literal notranslate"><span class="pre">bless</span></code> forwards a <code class="docutils literal notranslate"><span class="pre">SIGTERM</span></code> or <code class="docutils literal notranslate"><span class="pre">SIGINT</span></code> that another process sends to it.</p>
+<div class="table-wrapper docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Where <code class="docutils literal notranslate"><span class="pre">bless</span></code> runs</p></th>
+<th class="head"><p>What gets the signal</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Without a terminal</p></td>
+<td><p>The command and every process in its group</p></td>
+</tr>
+<tr class="row-odd"><td><p>First in a job at a prompt</p></td>
+<td><p>The whole job, including the rest of a pipeline</p></td>
+</tr>
+<tr class="row-even"><td><p>Anywhere else at a terminal</p></td>
+<td><p>The command</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>At a terminal the <code class="docutils literal notranslate"><span class="pre">SIGKILL</span></code> after the grace period goes to the command alone.</p>
+</section>
 <section id="exit-codes">
 <h2>Exit codes<a class="headerlink" href="#exit-codes" title="Link to this heading">#</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">bless</span></code> passes through the exit code of the wrapped command. If the command
-exits with code 42, <code class="docutils literal notranslate"><span class="pre">bless</span></code> exits with code 42.</p>
+exits with code 42, <code class="docutils literal notranslate"><span class="pre">bless</span></code> exits with code 42. A command that a signal ended
+gives 128 plus the number of the signal.</p>
+<p>After an interrupt <code class="docutils literal notranslate"><span class="pre">bless</span></code> itself ends by <code class="docutils literal notranslate"><span class="pre">SIGINT</span></code>. The shell shows 130, and
+a script or loop around <code class="docutils literal notranslate"><span class="pre">bless</span></code> stops, as it does without <code class="docutils literal notranslate"><span class="pre">bless</span></code>.</p>
 <p>A capture error takes precedence over the child status. The command
 reports the error on stderr and returns 1. Invalid command-line syntax
 returns 2. If a physical output line exceeds 1 MiB before its LF or CRLF

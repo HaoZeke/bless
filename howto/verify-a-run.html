@@ -170,9 +170,11 @@ data-aria-dark="Switch to auto color mode">
     </button>
     <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
 <li><a class="reference internal" href="#capture-a-run">Capture a run</a></li>
+<li><a class="reference internal" href="#keep-the-reason-for-a-run">Keep the reason for a run</a></li>
 <li><a class="reference internal" href="#check-the-identity-of-a-batch-job">Check the identity of a batch job</a></li>
 <li><a class="reference internal" href="#join-a-warning-to-a-completed-run">Join a warning to a completed run</a></li>
 <li><a class="reference internal" href="#transfer-the-run">Transfer the run</a></li>
+<li><a class="reference internal" href="#describe-a-run-for-a-research-archive">Describe a run for a research archive</a></li>
 <li><a class="reference internal" href="#keep-a-long-run-manageable">Keep a long run manageable</a></li>
 </ul>
 </div><a class="js-repo-stats repo-stats flex items-center" href="https://github.com/HaoZeke/bless"
@@ -253,6 +255,21 @@ details. Protect it and any archive you make from it. Use <code class="docutils 
 to remove a variable from the child or <code class="docutils literal notranslate"><span class="pre">--redact-env</span></code> to mask its exact
 single-line UTF-8 value in captured text. Avoid passing private data as arguments.</p>
 </section>
+<section id="keep-the-reason-for-a-run">
+<h2>Keep the reason for a run<a class="headerlink" href="#keep-the-reason-for-a-run" title="Link to this heading">#</a></h2>
+<p>A receipt can hold notes that the log and the event leave out. The shell
+computes the revision before <code class="docutils literal notranslate"><span class="pre">bless</span></code> starts. It ends in <code class="docutils literal notranslate"><span class="pre">-dirty</span></code> when a tracked
+file has uncommitted changes.</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="nv">run</span><span class="o">=</span><span class="k">$(</span>mktemp<span class="w"> </span>-d<span class="k">)</span>
+</span><span data-line="2">bless<span class="w"> </span>--dir<span class="w"> </span><span class="s2">"</span><span class="nv">$run</span><span class="s2">"</span><span class="w"> </span>--receipt<span class="w"> </span><span class="s2">"</span><span class="nv">$run</span><span class="s2">/run.bin"</span><span class="w"> </span><span class="se">\</span>
+</span><span data-line="3"><span class="w">  </span>--meta<span class="w"> </span><span class="s2">"revision=</span><span class="k">$(</span>git<span class="w"> </span>describe<span class="w"> </span>--always<span class="w"> </span>--long<span class="w"> </span>--dirty<span class="w"> </span>--abbrev<span class="o">=</span><span class="m">40</span><span class="k">)</span><span class="s2">"</span><span class="w"> </span><span class="se">\</span>
+</span><span data-line="4"><span class="w">  </span>--meta<span class="w"> </span><span class="k">case</span><span class="o">=</span>baseline<span class="w"> </span>--<span class="w"> </span>./solver
+</span><span data-line="5">bless<span class="w"> </span>receipt<span class="w"> </span><span class="s2">"</span><span class="nv">$run</span><span class="s2">/run.bin"</span><span class="w"> </span>--annotations
+</span></pre></div>
+</div>
+<p>Add <code class="docutils literal notranslate"><span class="pre">--interactive</span></code> to type notes at the terminal. A note is a claim by the
+person who started the run. Use the digest and the job ID to identify the run.</p>
+</section>
 <section id="check-the-identity-of-a-batch-job">
 <h2>Check the identity of a batch job<a class="headerlink" href="#check-the-identity-of-a-batch-job" title="Link to this heading">#</a></h2>
 <p>A scheduler or an independent service can keep the job ID and the digest
@@ -326,6 +343,24 @@ same directory that the receipt does not list stay behind.</p>
 <code class="docutils literal notranslate"><span class="pre">--dir</span></code> the directory containing the logs. The reader never follows a
 recorded path to another directory. A missing log, a duplicate basename,
 a symlink in place of a file or a changed digest fails the check.</p>
+</section>
+<section id="describe-a-run-for-a-research-archive">
+<h2>Describe a run for a research archive<a class="headerlink" href="#describe-a-run-for-a-research-archive" title="Link to this heading">#</a></h2>
+<p><a class="reference external" href="https://www.researchobject.org/ro-crate/">RO-Crate</a> is the metadata format that many research archives read. Write the
+metadata file into the directory of the run:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="nb">cd</span><span class="w"> </span><span class="s2">"</span><span class="nv">$run</span><span class="s2">"</span>
+</span><span data-line="2">bless<span class="w"> </span>verify<span class="w"> </span>run.bin<span class="w"> </span>--ro-crate<span class="w"> </span><span class="se">\</span>
+</span><span data-line="3"><span class="w">  </span>--software-url<span class="w"> </span>https://github.com/example/solver<span class="w"> </span><span class="se">\</span>
+</span><span data-line="4"><span class="w">  </span>--software-version<span class="w"> </span><span class="s2">"</span><span class="k">$(</span>./solver<span class="w"> </span>--version<span class="k">)</span><span class="s2">"</span><span class="w"> </span><span class="se">\</span>
+</span><span data-line="5"><span class="w">  </span>--license<span class="w"> </span>https://spdx.org/licenses/CC-BY-4.0<span class="w"> </span>&gt;<span class="w"> </span>ro-crate-metadata.json
+</span></pre></div>
+</div>
+<p>Bless knows the run and its logs. Add who ran it under <code class="docutils literal notranslate"><span class="pre">agent</span></code> of the
+<code class="docutils literal notranslate"><span class="pre">CreateAction</span></code>, and the files that the program read and wrote under <code class="docutils literal notranslate"><span class="pre">object</span></code> and
+<code class="docutils literal notranslate"><span class="pre">result</span></code>. Arguments can name private paths, so read the file before you publish
+it. Leave the receipt out of a public archive: it has the host, the job and your
+notes. The metadata has its digest, so you can still show that the two belong
+together.</p>
 </section>
 <section id="keep-a-long-run-manageable">
 <h2>Keep a long run manageable<a class="headerlink" href="#keep-a-long-run-manageable" title="Link to this heading">#</a></h2>

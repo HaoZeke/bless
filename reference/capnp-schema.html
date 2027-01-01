@@ -174,6 +174,7 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#streamkind-enum">StreamKind (enum)</a></li>
 <li><a class="reference internal" href="#logartifact">LogArtifact</a></li>
 <li><a class="reference internal" href="#slurmmeta">SlurmMeta</a></li>
+<li><a class="reference internal" href="#annotation">Annotation</a></li>
 <li><a class="reference internal" href="#runreceipt">RunReceipt</a></li>
 </ul>
 </li>
@@ -261,7 +262,7 @@ receive a <code class="docutils literal notranslate"><span class="pre">LogSink</
 <h2>RunReceipt schema (<code class="docutils literal notranslate"><span class="pre">schema/bless_receipt.capnp</span></code>)<a class="headerlink" href="#runreceipt-schema-schema-bless-receipt-capnp" title="Link to this heading">#</a></h2>
 <p>File ID: <code class="docutils literal notranslate"><span class="pre">&#64;0xc44a417484848b35;</span></code> (<code class="docutils literal notranslate"><span class="pre">receiptSchemaVersion</span> <span class="pre">=</span> <span class="pre">1</span></code>).</p>
 <p>Every reader enforces a 64 KiB frame ceiling, explicit Cap’n Proto
-traversal (<code class="docutils literal notranslate"><span class="pre">4096</span></code> words) and nesting (<code class="docutils literal notranslate"><span class="pre">8</span></code>) limits, zero trailing bytes,
+traversal (<code class="docutils literal notranslate"><span class="pre">8192</span></code> words) and nesting (<code class="docutils literal notranslate"><span class="pre">8</span></code>) limits, zero trailing bytes,
 non-unset <code class="docutils literal notranslate"><span class="pre">StreamKind</span></code>, 32-byte FIPS 180-4 SHA-256 digests, and zero
 binary-to-JSON fallback.</p>
 <section id="streamkind-enum">
@@ -387,6 +388,31 @@ whole list of parts.</p>
 </table>
 </div>
 </section>
+<section id="annotation">
+<h3>Annotation<a class="headerlink" href="#annotation" title="Link to this heading">#</a></h3>
+<p>One literal note from the operator. Keys are unique within a receipt, and
+readers apply the limits of <a class="reference internal" href="cli.html"><span class="doc">--meta</span></a>.</p>
+<div class="table-wrapper docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Field</p></th>
+<th class="head"><p>Type</p></th>
+<th class="head"><p>Description</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>key</p></td>
+<td><p>Text</p></td>
+<td><p>Up to 64 bytes, with a letter first</p></td>
+</tr>
+<tr class="row-odd"><td><p>value</p></td>
+<td><p>Text</p></td>
+<td><p>One line of 1 to 1024 bytes</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
 <section id="runreceipt">
 <h3>RunReceipt<a class="headerlink" href="#runreceipt" title="Link to this heading">#</a></h3>
 <div class="table-wrapper docutils container">
@@ -474,9 +500,15 @@ whole list of parts.</p>
 <td><p>List(Text)</p></td>
 <td><p>Variable names redacted from captured output</p></td>
 </tr>
+<tr class="row-odd"><td><p>annotations</p></td>
+<td><p>List(Annotation)</p></td>
+<td><p>Private notes, absent when none were given</p></td>
+</tr>
 </tbody>
 </table>
 </div>
+<p>Version 0.8.0 and older ignore <code class="docutils literal notranslate"><span class="pre">annotations</span></code> and read the other fields. Those
+versions refuse a frame larger than 32 KiB.</p>
 </section>
 </section>
 <section id="serve-mode-rpc-schema-schema-bless-log-capnp">
