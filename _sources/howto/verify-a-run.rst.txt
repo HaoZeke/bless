@@ -93,16 +93,26 @@ find it and carries no signature of its own.
 Transfer the run
 ----------------
 
-This example uses a fresh archive name and extracts the archive created by
-the preceding command. For a pinned check, pass the same ``--receipt-sha256``
-value to both ``pack`` and ``verify``.
+The sender writes a new archive. Pass the digest recorded at capture to
+both checks. Get that digest from the independent record on each side.
 
 .. code:: bash
 
-    bless pack "$run/solve.capnp.bin" -o "$run/solve.tar.gz"
-    dest=$(mktemp -d)
-    tar -xzf "$run/solve.tar.gz" -C "$dest"
-    bless verify "$dest/solve.capnp.bin" --json
+    bless pack "$run/solve.capnp.bin" --receipt-sha256 "$RECEIPT_SHA256" \
+      -o "$run/solve.tar.gz"
+
+On the receiving machine, run this in the directory containing the
+transferred file. The original capture directory can be offline.
+
+.. code:: bash
+
+    bless verify --archive solve.tar.gz --receipt-sha256 "$RECEIPT_SHA256" --json
+
+The reader checks the receipt and streams the compressed logs in order.
+It creates no files. A missing part, an extra file or a second gzip
+stream fails the check. Use ``--otlp`` instead of ``--json`` to export the
+same event as a check on the capture machine. Count it once by its
+record UID.
 
 The archive contains the original binary receipt and just the gzip files
 it lists. Each entry uses its basename. The writer hashes the bytes sent

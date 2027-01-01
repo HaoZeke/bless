@@ -302,15 +302,22 @@ find it and carries no signature of its own.</p>
 </section>
 <section id="transfer-the-run">
 <h2>Transfer the run<a class="headerlink" href="#transfer-the-run" title="Link to this heading">#</a></h2>
-<p>This example uses a fresh archive name and extracts the archive created by
-the preceding command. For a pinned check, pass the same <code class="docutils literal notranslate"><span class="pre">--receipt-sha256</span></code>
-value to both <code class="docutils literal notranslate"><span class="pre">pack</span></code> and <code class="docutils literal notranslate"><span class="pre">verify</span></code>.</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">bless<span class="w"> </span>pack<span class="w"> </span><span class="s2">"</span><span class="nv">$run</span><span class="s2">/solve.capnp.bin"</span><span class="w"> </span>-o<span class="w"> </span><span class="s2">"</span><span class="nv">$run</span><span class="s2">/solve.tar.gz"</span>
-</span><span data-line="2"><span class="nv">dest</span><span class="o">=</span><span class="k">$(</span>mktemp<span class="w"> </span>-d<span class="k">)</span>
-</span><span data-line="3">tar<span class="w"> </span>-xzf<span class="w"> </span><span class="s2">"</span><span class="nv">$run</span><span class="s2">/solve.tar.gz"</span><span class="w"> </span>-C<span class="w"> </span><span class="s2">"</span><span class="nv">$dest</span><span class="s2">"</span>
-</span><span data-line="4">bless<span class="w"> </span>verify<span class="w"> </span><span class="s2">"</span><span class="nv">$dest</span><span class="s2">/solve.capnp.bin"</span><span class="w"> </span>--json
+<p>The sender writes a new archive. Pass the digest recorded at capture to
+both checks. Get that digest from the independent record on each side.</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">bless<span class="w"> </span>pack<span class="w"> </span><span class="s2">"</span><span class="nv">$run</span><span class="s2">/solve.capnp.bin"</span><span class="w"> </span>--receipt-sha256<span class="w"> </span><span class="s2">"</span><span class="nv">$RECEIPT_SHA256</span><span class="s2">"</span><span class="w"> </span><span class="se">\</span>
+</span><span data-line="2"><span class="w">  </span>-o<span class="w"> </span><span class="s2">"</span><span class="nv">$run</span><span class="s2">/solve.tar.gz"</span>
 </span></pre></div>
 </div>
+<p>On the receiving machine, run this in the directory containing the
+transferred file. The original capture directory can be offline.</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">bless<span class="w"> </span>verify<span class="w"> </span>--archive<span class="w"> </span>solve.tar.gz<span class="w"> </span>--receipt-sha256<span class="w"> </span><span class="s2">"</span><span class="nv">$RECEIPT_SHA256</span><span class="s2">"</span><span class="w"> </span>--json
+</span></pre></div>
+</div>
+<p>The reader checks the receipt and streams the compressed logs in order.
+It creates no files. A missing part, an extra file or a second gzip
+stream fails the check. Use <code class="docutils literal notranslate"><span class="pre">--otlp</span></code> instead of <code class="docutils literal notranslate"><span class="pre">--json</span></code> to export the
+same event as a check on the capture machine. Count it once by its
+record UID.</p>
 <p>The archive contains the original binary receipt and just the gzip files
 it lists. Each entry uses its basename. The writer hashes the bytes sent
 to the archive and publishes it only after the checks pass. Files in the

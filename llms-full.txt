@@ -624,16 +624,26 @@ find it and carries no signature of its own.
 
 * Transfer the run
 
-This example uses a fresh archive name and extracts the archive created by
-the preceding command. For a pinned check, pass the same =--receipt-sha256=
-value to both =pack= and =verify=.
+The sender writes a new archive. Pass the digest recorded at capture to
+both checks. Get that digest from the independent record on each side.
 
 #+begin_src bash
-bless pack "$run/solve.capnp.bin" -o "$run/solve.tar.gz"
-dest=$(mktemp -d)
-tar -xzf "$run/solve.tar.gz" -C "$dest"
-bless verify "$dest/solve.capnp.bin" --json
+bless pack "$run/solve.capnp.bin" --receipt-sha256 "$RECEIPT_SHA256" \
+  -o "$run/solve.tar.gz"
 #+end_src
+
+On the receiving machine, run this in the directory containing the
+transferred file. The original capture directory can be offline.
+
+#+begin_src bash
+bless verify --archive solve.tar.gz --receipt-sha256 "$RECEIPT_SHA256" --json
+#+end_src
+
+The reader checks the receipt and streams the compressed logs in order.
+It creates no files. A missing part, an extra file or a second gzip
+stream fails the check. Use =--otlp= instead of =--json= to export the
+same event as a check on the capture machine. Count it once by its
+record UID.
 
 The archive contains the original binary receipt and just the gzip files
 it lists. Each entry uses its basename. The writer hashes the bytes sent
@@ -847,6 +857,7 @@ bless [--dir DIR] show <id>
 bless [--dir DIR] fetch <id> [-o PATH]
 bless receipt <PATH> [--json]
 bless [--dir DIR] verify <PATH> [--json | --otlp] [CHECKS]
+bless verify --archive <FILE> [--json | --otlp] [CHECKS]
 bless [--dir DIR] pack <PATH> -o <FILE> [CHECKS]
 #+end_example
 
@@ -1046,7 +1057,7 @@ Pass =--json= for an opt-in JSON inspection projection.
 
 ** =verify PATH= and =pack PATH -o FILE=
 
-Both commands read a binary receipt. A log must be a regular file in
+Both commands read a binary receipt. Loose logs must be regular files in
 the receipt directory or in the directory given by =--dir=. Both commands
 take the basename of each recorded path and check the compressed size
 and SHA-256. They reject duplicate basenames, missing parts, symlinks and
@@ -1101,8 +1112,14 @@ The =bless.*= attributes belong to this application.
 =pack= writes a new gzip-compressed tar archive. It uses only the original
 binary receipt and the verified gzip files. Each member has a single
 filename, mode 0600 and a fixed timestamp. The output must be a new file.
-Extract an archive you trust into an empty directory before running
-=verify= again. Receipts and archives may contain private information.
+Receipts and archives may contain private information.
+
+=verify --archive FILE= reads one archive from =pack= without extraction.
+The receipt comes first, then one regular file for each log in receipt
+order. The same identity options and output formats apply. The reader
+checks both the tar ending and the gzip trailer before writing to stdout.
+A repacked archive may have a different layout and fail these checks.
+Omit =--dir= when checking an archive.
 
 * MongoDB options
 

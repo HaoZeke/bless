@@ -18,6 +18,7 @@ Synopsis
     bless [--dir DIR] fetch <id> [-o PATH]
     bless receipt <PATH> [--json]
     bless [--dir DIR] verify <PATH> [--json | --otlp] [CHECKS]
+    bless verify --archive <FILE> [--json | --otlp] [CHECKS]
     bless [--dir DIR] pack <PATH> -o <FILE> [CHECKS]
 
 Options
@@ -244,7 +245,7 @@ Pass ``--json`` for an opt-in JSON inspection projection.
 ``verify PATH`` and ``pack PATH -o FILE``
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Both commands read a binary receipt. A log must be a regular file in
+Both commands read a binary receipt. Loose logs must be regular files in
 the receipt directory or in the directory given by ``--dir``. Both commands
 take the basename of each recorded path and check the compressed size
 and SHA-256. They reject duplicate basenames, missing parts, symlinks and
@@ -320,8 +321,14 @@ The ``bless.*`` attributes belong to this application.
 ``pack`` writes a new gzip-compressed tar archive. It uses only the original
 binary receipt and the verified gzip files. Each member has a single
 filename, mode 0600 and a fixed timestamp. The output must be a new file.
-Extract an archive you trust into an empty directory before running
-``verify`` again. Receipts and archives may contain private information.
+Receipts and archives may contain private information.
+
+``verify --archive FILE`` reads one archive from ``pack`` without extraction.
+The receipt comes first, then one regular file for each log in receipt
+order. The same identity options and output formats apply. The reader
+checks both the tar ending and the gzip trailer before writing to stdout.
+A repacked archive may have a different layout and fail these checks.
+Omit ``--dir`` when checking an archive.
 
 MongoDB options
 ---------------
