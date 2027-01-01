@@ -125,6 +125,10 @@ The command keeps its own standard input. =bless= never runs typed text.
 Use =--meta "revision=$(git rev-parse HEAD)"= when the shell should compute
 a value.
 
+Give a command that reads input a file or a pipe. At a terminal the command
+runs in the background, so its first read from the terminal stops it and
+=bless= keeps waiting. This holds with and without =--interactive=.
+
 ** =--scrub-env <VAR>=
 
 Remove =VAR= from the wrapped child process environment (repeatable;
