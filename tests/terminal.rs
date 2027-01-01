@@ -208,6 +208,72 @@ fn a_run_outlasts_its_terminal() {
     assert_eq!(s.receipt("run.bin")["exit_code"], 0);
 }
 
+#[test]
+fn a_command_has_time_to_end_after_a_signal_from_a_process() {
+    for start in [Session::at_terminal, Session::without_terminal] {
+        for sig in [libc::SIGINT, libc::SIGTERM] {
+            let mut s = start(
+                r#"exec "$BLESS" --receipt run.bin -- bash -c '
+                     trap "trap : INT TERM; sleep 0.6; sleep 0.6; >cleaned; exit 7" INT TERM
+                     >ready
+                     while :; do sleep 0.05; done'"#,
+            );
+            s.until_ready();
+            send(s.child.id(), sig);
+            assert_eq!(s.wait().code(), Some(7), "{}", s.text("out"));
+            assert!(s.has("cleaned"));
+            let receipt = s.receipt("run.bin");
+            assert_eq!(receipt["exit_code"], 7);
+            assert_eq!(receipt["signaled_by_bless"], true);
+            // Where bless leads the group it gets its own signal as well.
+            assert_eq!(
+                s.text("out").matches("Received").count(),
+                1,
+                "{}",
+                s.text("out")
+            );
+        }
+    }
+}
+
+#[test]
+fn a_signal_during_the_grace_period_reaches_the_command_too() {
+    let mut s = Session::without_terminal(
+        r#"exec "$BLESS" --term-grace-secs 600 --receipt run.bin -- bash -c '
+             trap ">interrupted" INT
+             trap "exit 9" TERM
+             >ready
+             while :; do sleep 0.05; done'"#,
+    );
+    s.until_ready();
+    send(s.child.id(), libc::SIGINT);
+    s.poll(|s| s.has("interrupted").then_some(()));
+    send(s.child.id(), libc::SIGTERM);
+    assert_eq!(s.wait().code(), Some(9), "{}", s.text("out"));
+    assert_eq!(s.receipt("run.bin")["signaled_by_bless"], true);
+}
+
+#[test]
+fn a_command_that_ignores_signals_is_killed_after_the_grace_period() {
+    let mut s = Session::without_terminal(
+        r#"exec "$BLESS" --term-grace-secs 1 --receipt run.bin -- sh -c '
+             trap "" INT
+             >ready
+             while :; do sleep 0.05; done'"#,
+    );
+    s.until_ready();
+    let sent = Instant::now();
+    send(s.child.id(), libc::SIGINT);
+    assert_eq!(s.wait().code(), Some(137), "{}", s.text("out"));
+    assert!(sent.elapsed() >= Duration::from_secs(1));
+    assert!(
+        s.text("out").contains("did not end in 1 s"),
+        "{}",
+        s.text("out")
+    );
+    assert_eq!(s.receipt("run.bin")["signal"], libc::SIGKILL);
+}
+
 /// The `sleep` holds the output open. If it outlived the command, the capture
 /// would be incomplete and there would be no receipt.
 const TREE: &str = r#"exec "$BLESS" --receipt run.bin -- sh -c '>ready; sleep 60; :'"#;
