@@ -7,7 +7,9 @@ use std::time::SystemTime;
 
 use crate::cli::{Cli, QueryCommand};
 use crate::error::BlessError;
+use crate::ro_crate::Claims;
 use crate::storage_backends::gzip::{part_number, part_path, part_stem};
+use crate::verify::View;
 use crate::when;
 
 const UUID_LEN: usize = 36;
@@ -39,9 +41,24 @@ pub(crate) async fn run(query: &QueryCommand, cli: &Cli) -> Result<(), BlessErro
         archive,
         json,
         otlp,
+        ro_crate: _,
+        software_url,
+        software_version,
+        license,
     } = query
     {
-        return crate::verify::verify(input, cli.dir.as_deref(), *archive, *json, *otlp);
+        // clap gives both values of a crate or neither.
+        let view = match (software_url, software_version) {
+            (Some(software_url), Some(software_version)) => View::RoCrate(Claims {
+                software_url,
+                software_version,
+                license: license.as_deref(),
+            }),
+            _ if *json => View::Json,
+            _ if *otlp => View::Otlp,
+            _ => View::Lines,
+        };
+        return crate::verify::verify(input, cli.dir.as_deref(), *archive, view);
     }
     if let QueryCommand::Pack { input, output } = query {
         return crate::verify::pack(input, cli.dir.as_deref(), output);

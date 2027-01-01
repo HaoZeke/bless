@@ -8,13 +8,14 @@
 
 use std::fs::File;
 use std::io;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicI32, Ordering};
 use std::sync::OnceLock;
 
 use tokio::process::Command;
 
-/// Set by an interrupt that a process sent to bless.
-static INTERRUPT_FROM_PROCESS: AtomicBool = AtomicBool::new(false);
+/// A bit for each signal that another process sent to bless, until bless acts
+/// on it.
+static FROM_PROCESS: AtomicI32 = AtomicI32::new(0);
 
 /// The process group a command runs in.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -44,10 +45,12 @@ impl Group {
         Self::Shared
     }
 
-    /// Whether the command still needs the interrupt that bless received. The
-    /// terminal sends Ctrl-C to the whole group, a process only to bless.
-    pub(crate) fn must_pass_on_interrupt(self) -> bool {
-        INTERRUPT_FROM_PROCESS.swap(false, Ordering::SeqCst) || self == Self::Own
+    /// Whether the command still needs the `sig` that bless received. A
+    /// process sends it to bless alone. The terminal sends Ctrl-C to the whole
+    /// group, and so does [`Self::signal`] where bless leads the group.
+    pub(crate) fn must_pass_on(self, sig: i32) -> bool {
+        let bit = 1 << sig;
+        FROM_PROCESS.fetch_and(!bit, Ordering::SeqCst) & bit != 0 || self == Self::Own
     }
 
     /// Send `sig` to the command `pid` and to what it started.
@@ -69,33 +72,36 @@ impl Group {
     }
 }
 
-/// Note the interrupts that come from a process. Call this before anything else
-/// listens for SIGINT, because actions run in the order of their registration.
-pub(crate) fn watch_interrupts() -> io::Result<()> {
+/// Note who sends SIGINT and SIGTERM. Call this before anything else listens
+/// for them, because actions run in the order of their registration.
+pub(crate) fn watch_senders() -> io::Result<()> {
     static WATCHED: OnceLock<()> = OnceLock::new();
     if WATCHED.get().is_none() {
-        // SAFETY: the action only stores to an atomic, which is async-signal-safe.
-        unsafe {
-            signal_hook_registry::register_sigaction(libc::SIGINT, |info| {
-                if sent_by_process(info) {
-                    INTERRUPT_FROM_PROCESS.store(true, Ordering::SeqCst);
-                }
-            })?;
+        for sig in [libc::SIGINT, libc::SIGTERM] {
+            // SAFETY: the action calls getpid(2) and changes an atomic. Both are
+            // async-signal-safe.
+            unsafe {
+                signal_hook_registry::register_sigaction(sig, move |info| {
+                    if sent_by_another_process(info) {
+                        FROM_PROCESS.fetch_or(1 << sig, Ordering::SeqCst);
+                    }
+                })?;
+            }
         }
         let _ = WATCHED.set(());
     }
     Ok(())
 }
 
-#[cfg(any(target_os = "linux", target_os = "android"))]
-fn sent_by_process(info: &libc::siginfo_t) -> bool {
-    info.si_code != libc::SI_KERNEL
-}
-
-#[cfg(not(any(target_os = "linux", target_os = "android")))]
-fn sent_by_process(info: &libc::siginfo_t) -> bool {
-    // SAFETY: a signal from kill(2) carries the sender, one from the terminal 0.
-    unsafe { info.si_pid() != 0 }
+fn sent_by_another_process(info: &libc::siginfo_t) -> bool {
+    // Linux gives 0 for a sender in another PID namespace, too.
+    #[cfg(any(target_os = "linux", target_os = "android"))]
+    let from_terminal = info.si_code == libc::SI_KERNEL;
+    // SAFETY: SIGINT and SIGTERM carry a sender, which is 0 for the terminal.
+    #[cfg(not(any(target_os = "linux", target_os = "android")))]
+    let from_terminal = unsafe { info.si_pid() } == 0;
+    // SAFETY: as above, and getpid(2) takes nothing and cannot fail.
+    !from_terminal && unsafe { info.si_pid() != libc::getpid() }
 }
 
 /// End this process by SIGINT. A shell stops its script when the interrupt ended

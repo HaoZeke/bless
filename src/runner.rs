@@ -13,12 +13,12 @@ use crate::error::BlessError;
 use crate::terminal::{self, Group};
 
 #[cfg(unix)]
-use std::os::unix::process::ExitStatusExt;
+use std::{os::unix::process::ExitStatusExt, pin::Pin};
+#[cfg(unix)]
+use tokio::signal::unix::{signal, Signal, SignalKind};
 
 const PIPE_DRAIN: Duration = Duration::from_millis(250);
 const DEFAULT_TERM_GRACE: Duration = Duration::from_secs(10);
-#[cfg(unix)]
-const SIGINT_GRACE: Duration = Duration::from_millis(200);
 
 /// Bless reads this for its own MongoDB client. Wrapped commands must not
 /// inherit the credential. Every other variable is left intact unless named
@@ -234,11 +234,11 @@ pub(crate) async fn run_in_directory(
     // Register Unix termination handlers before spawning so a SIGTERM/SIGINT
     // arriving immediately after fork is still forwarded cleanly.
     #[cfg(unix)]
-    terminal::watch_interrupts()?;
+    terminal::watch_senders()?;
     #[cfg(unix)]
-    let mut sigterm = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())?;
+    let sigterm = signal(SignalKind::terminate())?;
     #[cfg(unix)]
-    let mut sigint = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::interrupt())?;
+    let sigint = signal(SignalKind::interrupt())?;
 
     // argv is passed through as a vector. Bless does not join it into a shell
     // command, so arguments that look like flags stay arguments of `command`.
@@ -290,26 +290,8 @@ pub(crate) async fn run_in_directory(
     });
 
     #[cfg(unix)]
-    let (status, signaled_by_bless) = loop {
-        let (sig, grace) = tokio::select! {
-            status = child.wait() => break (status?, false),
-            _ = sigterm.recv() => (libc::SIGTERM, opts.term_grace),
-            _ = sigint.recv() => (libc::SIGINT, SIGINT_GRACE),
-        };
-        if sig == libc::SIGTERM {
-            error!("Received SIGTERM; forwarding to the command");
-        } else if group.must_pass_on_interrupt() {
-            error!("Received SIGINT; forwarding to the command");
-        } else {
-            // The command got this Ctrl-C too and decides whether to end.
-            error!("Received SIGINT");
-            continue;
-        }
-        break (
-            forward_signal_to_child(&mut child, group, sig, grace).await?,
-            true,
-        );
-    };
+    let (status, signaled_by_bless) =
+        wait_and_forward(&mut child, group, sigterm, sigint, opts.term_grace).await?;
 
     #[cfg(not(unix))]
     let (status, signaled_by_bless) = tokio::select! {
@@ -422,23 +404,62 @@ fn join_reader(
     }
 }
 
+/// Return when the sleep ends. Without one that is never.
 #[cfg(unix)]
-async fn forward_signal_to_child(
+async fn elapsed(sleep: &mut Option<Pin<Box<tokio::time::Sleep>>>) {
+    match sleep {
+        Some(sleep) => sleep.await,
+        None => std::future::pending().await,
+    }
+}
+
+/// Wait for the command. A signal that another process sends to bless goes on
+/// to the command, which has `grace` to end from the first one on. Also
+/// returns whether bless sent a signal.
+#[cfg(unix)]
+async fn wait_and_forward(
     child: &mut Child,
     group: Group,
-    sig: libc::c_int,
+    mut sigterm: Signal,
+    mut sigint: Signal,
     grace: Duration,
-) -> std::io::Result<ExitStatus> {
-    if let Some(pid) = child.id() {
-        group.signal(pid as i32, sig);
-        tokio::select! {
-            status = child.wait() => return status,
-            _ = tokio::time::sleep(grace) => {}
+) -> std::io::Result<(ExitStatus, bool)> {
+    let pass_on = |child: &Child, sig| {
+        if let Some(pid) = child.id() {
+            group.signal(pid as i32, sig);
         }
-        group.signal(pid as i32, libc::SIGKILL);
+    };
+    let mut grace_ends = None;
+    loop {
+        tokio::select! {
+            status = child.wait() => return Ok((status?, grace_ends.is_some())),
+            _ = sigterm.recv() => {
+                if !group.must_pass_on(libc::SIGTERM) {
+                    continue;
+                }
+                error!("Received SIGTERM; forwarding to the command");
+                pass_on(child, libc::SIGTERM);
+            }
+            _ = sigint.recv() => {
+                if !group.must_pass_on(libc::SIGINT) {
+                    // The command got this Ctrl-C too and decides whether to end.
+                    if grace_ends.is_none() {
+                        error!("Received SIGINT");
+                    }
+                    continue;
+                }
+                error!("Received SIGINT; forwarding to the command");
+                pass_on(child, libc::SIGINT);
+            }
+            () = elapsed(&mut grace_ends) => {
+                error!("The command did not end in {} s; killing it", grace.as_secs());
+                pass_on(child, libc::SIGKILL);
+                let _ = child.kill().await;
+                return Ok((child.wait().await?, true));
+            }
+        }
+        grace_ends.get_or_insert_with(|| Box::pin(tokio::time::sleep(grace)));
     }
-    let _ = child.kill().await;
-    child.wait().await
 }
 
 #[cfg(test)]

@@ -44,6 +44,7 @@ pub(crate) mod logger;
 pub(crate) mod otlp;
 pub(crate) mod query;
 pub(crate) mod receipt;
+pub(crate) mod ro_crate;
 pub mod runner;
 pub(crate) mod safe_fs;
 pub(crate) mod settings;

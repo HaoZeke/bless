@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Describe a good and a failed run with the given bless, and check both with
+# the validator of the RO-Crate community.
+# Usage: scripts/check-ro-crate BLESS
+set -euo pipefail
+
+bless=$(realpath "$1")
+validator=(pipx run --spec roc-validator==0.14.0 rocrate-validator)
+if command -v uvx >/dev/null; then
+  validator=(uvx --from roc-validator==0.14.0 rocrate-validator)
+fi
+work=$(mktemp -d)
+
+for status in 0 3; do
+  mkdir "$work/$status"
+  cd "$work/$status"
+  "$bless" --label 'two words' --split --receipt run.bin -- sh -c "echo out; exit $status" ||
+    test "$?" = "$status"
+  "$bless" verify run.bin --ro-crate --software-url https://example.org/solver \
+    --software-version 1.4.2 --license https://spdx.org/licenses/MIT >ro-crate-metadata.json
+  # The receipt is private and no part of the crate.
+  mv run.bin ..
+  "${validator[@]}" -y validate --verbose --no-paging --requirement-severity REQUIRED \
+    --profile-identifier process-run-crate-0.6 .
+done

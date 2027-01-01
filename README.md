@@ -172,6 +172,19 @@ no network connection. A retry gets its own UUID. Exporting the same
 receipt again preserves the event ID. Check the expected job, UUID
 and receipt digest independently before relying on a match.
 
+### Describe a run for a research archive
+
+```bash
+cd "$run"
+bless verify run.bin --ro-crate --software-url https://github.com/example/solver \
+  --software-version 1.4.2 > ro-crate-metadata.json
+```
+
+This makes the directory a [Process Run Crate](https://w3id.org/ro/wfrun/process/0.6)
+with the command, its times and its outcome, and each log with its SHA-256. The
+host, the job and your notes stay out. Use `--license` to say how others may use
+the run.
+
 ### Query stored runs
 
 List gzip files in the current directory (or `--dir DIR`) whose names look like
