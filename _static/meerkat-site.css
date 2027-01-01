@@ -107,6 +107,17 @@ article figure figcaption {
 }
 /* A long menu scrolls, and a closed one takes no room. */
 @media (min-width: 768px) {
+  .sy-head-links {
+    overflow: visible;
+  }
+  .sy-head-links .link:nth-child(n + 4):nth-last-child(-n + 3) {
+    position: relative;
+  }
+  .sy-head-links .link:nth-child(n + 4):nth-last-child(-n + 3) > ul {
+    top: 100%;
+    inset-inline-end: 0;
+    width: max-content;
+  }
   .sy-head-links .link > ul {
     max-height: calc(100vh - var(--sy-s-navbar-height) - 1rem);
     overflow-y: auto;
@@ -121,7 +132,7 @@ article figure figcaption {
   }
 }
 /* On a tablet the menu gets a row of its own below the name and the search field. */
-@media (min-width: 768px) and (max-width: 1120px) {
+@media (min-width: 768px) and (max-width: 1200px) {
   :root {
     --sy-s-navbar-height: 96px;
     --sy-s-offset-top: 96px;
@@ -166,6 +177,14 @@ article figure figcaption {
   }
   .sy-head-links .link {
     height: 40px;
+  }
+}
+@media (min-width: 768px) and (max-width: 900px) {
+  nav.sy-head-links {
+    padding-inline: 0;
+  }
+  .sy-head-links .link > :is(a, button) {
+    padding-inline: 0.25rem;
   }
 }
 /* The links of the light theme stand out from the text as much as the text from the page. */

@@ -1,0 +1,12 @@
+{
+  "$schema": "https://schemas.agentskills.io/discovery/0.2.0/schema.json",
+  "skills": [
+    {
+      "name": "bless",
+      "type": "skill-md",
+      "description": "A commandline helper to bless development runs.",
+      "url": "https://bless.rgoswami.me/.well-known/agent-skills/bless/SKILL.md",
+      "digest": "sha256:d37748a56bbf25785b06e16eb33064efd41c912f45eb15e9b678a68105a0cbda"
+    }
+  ]
+}
