@@ -451,7 +451,8 @@ fn fetch_local_to(
             crate::safe_fs::require_new(&dest)?;
             copies.push((src_dir.join(&run.filename), dest));
         }
-        if !matches!(counts, [1.., 0, 0] | [0, 1.., 1..]) {
+        let [combined, stdout, stderr] = counts.map(|count| count > 0);
+        if stdout != stderr || combined == stdout {
             return Err(BlessError::Config(format!("incomplete streams for {uuid}")));
         }
         for (src, dest) in copies {
