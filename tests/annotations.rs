@@ -10,7 +10,7 @@ use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
 use std::os::unix::process::CommandExt;
 use std::path::Path;
 use std::process::{Command, Output, Stdio};
-use std::ptr;
+use std::{ptr, thread};
 
 fn run(dir: &Path, args: &[&str]) -> Output {
     Command::new(env!("CARGO_BIN_EXE_bless"))
@@ -224,6 +224,10 @@ fn typed_notes_leave_standard_input_to_the_command() {
     keyboard
         .write_all(b"no separator\ncase=run-note-private\nmode=$(touch unexpected)\n\n")
         .unwrap();
+    // A terminal program reads what its terminal shows, and macOS ends the first
+    // process of a session only after that.
+    let mut screen = keyboard.try_clone().unwrap();
+    thread::spawn(move || io::copy(&mut screen, &mut io::sink()));
     let mut child = interactive(dir, Some(&terminal))
         .args(["--meta", "revision=abc", "--", "cat"])
         .stdin(Stdio::piped())

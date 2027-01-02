@@ -4,7 +4,8 @@
 use sha2::{Digest, Sha256};
 use std::fs;
 use std::path::Path;
-use std::process::{Command, Output};
+use std::process::{Command, Output, Stdio};
+use std::{thread, time::Duration};
 
 fn bless(dir: &Path) -> Command {
     let mut cmd = Command::new(env!("CARGO_BIN_EXE_bless"));
@@ -202,6 +203,25 @@ fn a_pipe_still_open_after_the_child_exits_cannot_produce_a_complete_receipt() {
     assert!(!out.status.success());
     assert!(!dir.join("run.bin").exists());
     assert!(String::from_utf8_lossy(&out.stderr).contains("incomplete"));
+}
+
+#[test]
+fn a_slow_reader_of_the_output_costs_no_line() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path();
+    let child = bless(dir)
+        .args(["--receipt", "run.bin", "-o", "run.gz", "--", "seq", "5000"])
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    // The command ends at once, and bless waits until its own output is read.
+    thread::sleep(Duration::from_secs(1));
+    let out = child.wait_with_output().unwrap();
+    success(&out);
+    let text = String::from_utf8(out.stdout).unwrap();
+    assert_eq!(text.matches(" INFO] ").count(), 5000);
+    success(&verify(dir, &[]));
 }
 
 #[test]
