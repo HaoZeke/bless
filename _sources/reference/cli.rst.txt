@@ -497,6 +497,9 @@ receipt. Slurm ends every process of a step when the terminal of
 ``srun --pty`` closes. Use ``sbatch`` for a run that has to outlast it.
 
 ``bless`` forwards a ``SIGTERM`` or ``SIGINT`` that another process sends to it.
+macOS does not tell such a ``SIGINT`` from Ctrl-C when the run is in the
+foreground of a terminal, and there it stays with ``bless``. Use ``SIGTERM`` to
+stop such a run from another process.
 
 .. table::
 
@@ -526,8 +529,10 @@ A capture error takes precedence over the child status. The command
 reports the error on stderr and returns 1. Invalid command-line syntax
 returns 2. If a physical output line exceeds 1 MiB before its LF or CRLF
 terminator, the reader omits the entire line, reports the omission and
-keeps draining the pipe. A pipe still held open 250 ms after child exit
-also leaves the capture incomplete. Neither case produces a receipt.
+keeps draining the pipe. A process that still holds an output pipe open
+250 ms after child exit also leaves the capture incomplete. Neither case
+produces a receipt. A slow disk or a slow reader of the output only delays
+the end of ``bless``.
 
 A successful ``verify`` or ``pack`` returns 0 even if the captured command
 failed. Inspect the child's ``exit_code`` separately.

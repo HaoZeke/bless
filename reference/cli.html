@@ -42,7 +42,7 @@
 <meta name="twitter:card" content="summary_large_image" />
 <meta property="og:image:alt" content="bless" />
 <meta name="twitter:image:alt" content="bless" />
-<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"SoftwareSourceCode","@id":"https://bless.rgoswami.me/#software","name":"bless","version":"0.8.0","description":"A commandline helper to bless development runs.","url":"https://bless.rgoswami.me/","codeRepository":"https://github.com/HaoZeke/bless","license":"https://spdx.org/licenses/MIT","author":[{"@type":"Person","@id":"https://research.rgoswami.me/#person","name":"Rohit Goswami","url":"https://research.rgoswami.me/","identifier":"https://orcid.org/0000-0002-2393-8056","sameAs":["https://rgoswami.me/","https://research.rgoswami.me/","https://orcid.org/0000-0002-2393-8056","https://github.com/HaoZeke","https://scholar.google.com/citations?user=36gIdJMAAAAJ","https://bsky.app/profile/rgoswami.me"]}],"sameAs":["https://github.com/HaoZeke/bless"]},{"@type":"WebPage","@id":"https://bless.rgoswami.me/reference/cli.html#webpage","name":"CLI Reference","description":"Read a single UTF-8 JSON object from the named regular file, up to 64 KiB. The command reads no configuration file by default.","url":"https://bless.rgoswami.me/reference/cli.html","inLanguage":"en","isPartOf":{"@type":"WebSite","@id":"https://bless.rgoswami.me/#website","name":"bless","url":"https://bless.rgoswami.me/"}},{"@type":"BreadcrumbList","@id":"https://bless.rgoswami.me/reference/cli.html#breadcrumb","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://bless.rgoswami.me/"},{"@type":"ListItem","position":2,"name":"Reference","item":"https://bless.rgoswami.me/reference.html"},{"@type":"ListItem","position":3,"name":"CLI Reference","item":"https://bless.rgoswami.me/reference/cli.html"}]}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"SoftwareSourceCode","@id":"https://bless.rgoswami.me/#software","name":"bless","version":"0.9.0","description":"A commandline helper to bless development runs.","url":"https://bless.rgoswami.me/","codeRepository":"https://github.com/HaoZeke/bless","license":"https://spdx.org/licenses/MIT","author":[{"@type":"Person","@id":"https://research.rgoswami.me/#person","name":"Rohit Goswami","url":"https://research.rgoswami.me/","identifier":"https://orcid.org/0000-0002-2393-8056","sameAs":["https://rgoswami.me/","https://research.rgoswami.me/","https://orcid.org/0000-0002-2393-8056","https://github.com/HaoZeke","https://scholar.google.com/citations?user=36gIdJMAAAAJ","https://bsky.app/profile/rgoswami.me"]}],"sameAs":["https://github.com/HaoZeke/bless"]},{"@type":"WebPage","@id":"https://bless.rgoswami.me/reference/cli.html#webpage","name":"CLI Reference","description":"Read a single UTF-8 JSON object from the named regular file, up to 64 KiB. The command reads no configuration file by default.","url":"https://bless.rgoswami.me/reference/cli.html","inLanguage":"en","isPartOf":{"@type":"WebSite","@id":"https://bless.rgoswami.me/#website","name":"bless","url":"https://bless.rgoswami.me/"}},{"@type":"BreadcrumbList","@id":"https://bless.rgoswami.me/reference/cli.html#breadcrumb","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://bless.rgoswami.me/"},{"@type":"ListItem","position":2,"name":"Reference","item":"https://bless.rgoswami.me/reference.html"},{"@type":"ListItem","position":3,"name":"CLI Reference","item":"https://bless.rgoswami.me/reference/cli.html"}]}]}</script>
 <script defer src="https://antics-api.turtletech.us/antics.js" data-token="2142155661ce6322c431837ab96f0c9a" data-errors="true"></script>
 <script>window.antics=window.antics||{event:function(){}};document.addEventListener('click',function(e){var a=e.target.closest('a');if(a&&a.hostname&&a.hostname!==location.hostname)antics.event('Outbound Link',{url:a.href});});</script>
 <script defer src="https://snapper.turtletech.us/sembr.js" data-sembr-engine="wasm"></script>
@@ -713,7 +713,10 @@ ends a run started with <code class="docutils literal notranslate"><span class="
 starts with <code class="docutils literal notranslate"><span class="pre">SIGHUP</span></code> ignored, and <code class="docutils literal notranslate"><span class="pre">bless</span></code> still finishes the log and the
 receipt. Slurm ends every process of a step when the terminal of
 <code class="docutils literal notranslate"><span class="pre">srun</span> <span class="pre">--pty</span></code> closes. Use <code class="docutils literal notranslate"><span class="pre">sbatch</span></code> for a run that has to outlast it.</p>
-<p><code class="docutils literal notranslate"><span class="pre">bless</span></code> forwards a <code class="docutils literal notranslate"><span class="pre">SIGTERM</span></code> or <code class="docutils literal notranslate"><span class="pre">SIGINT</span></code> that another process sends to it.</p>
+<p><code class="docutils literal notranslate"><span class="pre">bless</span></code> forwards a <code class="docutils literal notranslate"><span class="pre">SIGTERM</span></code> or <code class="docutils literal notranslate"><span class="pre">SIGINT</span></code> that another process sends to it.
+macOS does not tell such a <code class="docutils literal notranslate"><span class="pre">SIGINT</span></code> from Ctrl-C when the run is in the
+foreground of a terminal, and there it stays with <code class="docutils literal notranslate"><span class="pre">bless</span></code>. Use <code class="docutils literal notranslate"><span class="pre">SIGTERM</span></code> to
+stop such a run from another process.</p>
 <div class="table-wrapper docutils container">
 <table class="docutils align-default">
 <thead>
@@ -747,8 +750,10 @@ a script or loop around <code class="docutils literal notranslate"><span class="
 reports the error on stderr and returns 1. Invalid command-line syntax
 returns 2. If a physical output line exceeds 1 MiB before its LF or CRLF
 terminator, the reader omits the entire line, reports the omission and
-keeps draining the pipe. A pipe still held open 250 ms after child exit
-also leaves the capture incomplete. Neither case produces a receipt.</p>
+keeps draining the pipe. A process that still holds an output pipe open
+250 ms after child exit also leaves the capture incomplete. Neither case
+produces a receipt. A slow disk or a slow reader of the output only delays
+the end of <code class="docutils literal notranslate"><span class="pre">bless</span></code>.</p>
 <p>A successful <code class="docutils literal notranslate"><span class="pre">verify</span></code> or <code class="docutils literal notranslate"><span class="pre">pack</span></code> returns 0 even if the captured command
 failed. Inspect the child’s <code class="docutils literal notranslate"><span class="pre">exit_code</span></code> separately.</p>
 </section>
@@ -815,7 +820,7 @@ failed. Inspect the child’s <code class="docutils literal notranslate"><span c
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=486e5634"></script>
+      <script src="../_static/documentation_options.js?v=39bb1c6d"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
