@@ -7,16 +7,24 @@ use std::time::Duration;
 use log::{error, info, warn};
 use tokio::io::{AsyncBufReadExt, AsyncRead, BufReader};
 use tokio::process::{Child, Command};
+use tokio::task::JoinHandle;
 
 use crate::error::BlessError;
 #[cfg(unix)]
 use crate::terminal::{self, Group};
 
 #[cfg(unix)]
-use std::{os::unix::process::ExitStatusExt, pin::Pin};
+use std::{
+    os::{
+        fd::{AsFd, AsRawFd, OwnedFd},
+        unix::process::ExitStatusExt,
+    },
+    pin::Pin,
+};
 #[cfg(unix)]
 use tokio::signal::unix::{signal, Signal, SignalKind};
 
+/// How long a process that outlives the command may hold an output pipe open.
 const PIPE_DRAIN: Duration = Duration::from_millis(250);
 const DEFAULT_TERM_GRACE: Duration = Duration::from_secs(10);
 
@@ -270,6 +278,11 @@ pub(crate) async fn run_in_directory(
         .stderr
         .take()
         .ok_or_else(|| BlessError::Io(std::io::Error::other("stderr pipe unavailable")))?;
+    #[cfg(unix)]
+    let pipes = [
+        stdout.as_fd().try_clone_to_owned()?,
+        stderr.as_fd().try_clone_to_owned()?,
+    ];
 
     let out_redactor = opts.redactor.clone();
     let stdout_task = tokio::spawn(async move {
@@ -303,14 +316,23 @@ pub(crate) async fn run_in_directory(
         }
     };
 
-    let capture_complete = drain_readers(stdout_task, stderr_task).await?;
+    #[cfg(unix)]
+    let held_open = |i: usize| has_writer(&pipes[i]);
+    // Elsewhere bless cannot tell, so a slow log counts as an open pipe.
+    #[cfg(not(unix))]
+    let held_open = |_: usize| true;
+    let (stdout_done, stderr_done) = tokio::join!(
+        finish_reader(stdout_task, || held_open(0)),
+        finish_reader(stderr_task, || held_open(1)),
+    );
+    let (stdout_done, stderr_done) = (stdout_done?, stderr_done?);
     let max_rss_kib = children_max_rss_kib();
 
     Ok(RunResult {
         status,
         signaled_by_bless,
         max_rss_kib,
-        capture_complete,
+        capture_complete: stdout_done && stderr_done,
     })
 }
 
@@ -366,42 +388,47 @@ where
     Ok(complete)
 }
 
-async fn drain_readers(
-    stdout_task: tokio::task::JoinHandle<std::io::Result<bool>>,
-    stderr_task: tokio::task::JoinHandle<std::io::Result<bool>>,
+/// Wait until a reader has the last line of its pipe. Returns whether the log
+/// is complete. It is not when another process holds the pipe open. When only
+/// bless is behind, with a slow disk or a slow reader of its own output, it
+/// takes the time it needs.
+async fn finish_reader(
+    mut reader: JoinHandle<std::io::Result<bool>>,
+    held_open: impl Fn() -> bool,
 ) -> Result<bool, BlessError> {
-    let stdout_abort = stdout_task.abort_handle();
-    let stderr_abort = stderr_task.abort_handle();
-    let drain = async {
-        let (stdout_res, stderr_res) = tokio::join!(stdout_task, stderr_task);
-        let out = join_reader(stdout_res)?;
-        let err = join_reader(stderr_res)?;
-        Ok(out && err)
-    };
-    tokio::pin!(drain);
-    match tokio::time::timeout(PIPE_DRAIN, &mut drain).await {
-        Ok(result) => result,
+    let ended = match tokio::time::timeout(PIPE_DRAIN, &mut reader).await {
+        Ok(ended) => ended,
         Err(_) => {
-            stdout_abort.abort();
-            stderr_abort.abort();
-            // Join cancelled readers before closing an encoder they may use.
-            drain.await?;
+            if held_open() {
+                reader.abort();
+            }
+            // A cancelled reader may still use an encoder, so wait for it too.
+            reader.await
+        }
+    };
+    match ended {
+        Ok(result) => result.map_err(BlessError::Io),
+        Err(err) if err.is_cancelled() => {
             error!("child exited while an output pipe remained open");
             Ok(false)
         }
-    }
-}
-
-fn join_reader(
-    res: Result<std::io::Result<bool>, tokio::task::JoinError>,
-) -> Result<bool, BlessError> {
-    match res {
-        Ok(result) => result.map_err(BlessError::Io),
-        Err(err) if err.is_cancelled() => Ok(false),
         Err(err) => Err(BlessError::Io(std::io::Error::other(format!(
             "log reader failed: {err}"
         )))),
     }
+}
+
+/// Whether any process can still write to the pipe behind this read end.
+#[cfg(unix)]
+fn has_writer(pipe: &OwnedFd) -> bool {
+    let mut state = libc::pollfd {
+        fd: pipe.as_raw_fd(),
+        events: libc::POLLIN,
+        revents: 0,
+    };
+    // SAFETY: `state` is one valid entry, and a timeout of 0 does not wait.
+    unsafe { libc::poll(&mut state, 1, 0) };
+    state.revents & libc::POLLHUP == 0
 }
 
 /// Return when the sleep ends. Without one that is never.

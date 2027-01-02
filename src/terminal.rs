@@ -78,11 +78,11 @@ pub(crate) fn watch_senders() -> io::Result<()> {
     static WATCHED: OnceLock<()> = OnceLock::new();
     if WATCHED.get().is_none() {
         for sig in [libc::SIGINT, libc::SIGTERM] {
-            // SAFETY: the action calls getpid(2) and changes an atomic. Both are
-            // async-signal-safe.
+            // SAFETY: the action makes only calls that are async-signal-safe and
+            // changes an atomic.
             unsafe {
                 signal_hook_registry::register_sigaction(sig, move |info| {
-                    if sent_by_another_process(info) {
+                    if !typed(sig, info) && info.si_pid() != libc::getpid() {
                         FROM_PROCESS.fetch_or(1 << sig, Ordering::SeqCst);
                     }
                 })?;
@@ -93,15 +93,27 @@ pub(crate) fn watch_senders() -> io::Result<()> {
     Ok(())
 }
 
-fn sent_by_another_process(info: &libc::siginfo_t) -> bool {
-    // Linux gives 0 for a sender in another PID namespace, too.
-    #[cfg(any(target_os = "linux", target_os = "android"))]
-    let from_terminal = info.si_code == libc::SI_KERNEL;
-    // SAFETY: SIGINT and SIGTERM carry a sender, which is 0 for the terminal.
-    #[cfg(not(any(target_os = "linux", target_os = "android")))]
-    let from_terminal = unsafe { info.si_pid() } == 0;
-    // SAFETY: as above, and getpid(2) takes nothing and cannot fail.
-    !from_terminal && unsafe { info.si_pid() != libc::getpid() }
+/// Whether the terminal sent the signal. The sender does not tell: Linux also
+/// gives 0 for a process in another PID namespace.
+#[cfg(any(target_os = "linux", target_os = "android"))]
+fn typed(_sig: i32, info: &libc::siginfo_t) -> bool {
+    info.si_code == libc::SI_KERNEL
+}
+
+/// Whether the terminal sent the signal. macOS gives the program that shows the
+/// terminal as the sender of a Ctrl-C, and that program can call kill(2) too.
+/// A SIGINT counts as typed here while bless is in the foreground.
+#[cfg(not(any(target_os = "linux", target_os = "android")))]
+fn typed(sig: i32, _info: &libc::siginfo_t) -> bool {
+    // SAFETY: these calls take numbers and a constant string, and a signal
+    // handler may make them. Without a terminal `tty` is -1, which they refuse.
+    sig == libc::SIGINT
+        && unsafe {
+            let tty = libc::open(c"/dev/tty".as_ptr(), libc::O_RDONLY | libc::O_CLOEXEC);
+            let foreground = libc::tcgetpgrp(tty) == libc::getpgrp();
+            libc::close(tty);
+            foreground
+        }
 }
 
 /// End this process by SIGINT. A shell stops its script when the interrupt ended
