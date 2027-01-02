@@ -2,6 +2,20 @@
 All notable changes to this project will be documented in this file. See [conventional commits](https://www.conventionalcommits.org/) for commit guidelines.
 
 - - -
+## v0.9.0 - 2027-01-01
+#### Features
+- `--meta KEY=VALUE` and `--interactive` keep notes about a run in its private receipt, such as the Git revision. Only `bless receipt PATH --annotations` prints them. Log files, reports and exported events leave them out. Version 0.8.0 reads a receipt with notes and ignores them.
+- `bless verify PATH --ro-crate` checks a run and writes the metadata that makes its directory an RO-Crate with the Process Run Crate profile. Give the home and the version of the program with `--software-url` and `--software-version`, and the terms of use with `--license`. Hosts, scheduler fields and notes stay out.
+
+#### Terminal and signals
+- At a terminal a wrapped command can read what you type. Ctrl-C and Ctrl-Z reach it as in a plain shell, and Ctrl-C also ends a loop that calls `bless`. The run goes on when the terminal closes.
+- A command has the whole time of `--term-grace-secs` after a SIGINT, as after a SIGTERM. Version 0.8.0 killed it after 0.2 seconds. The time counts from the first signal, later signals go on to the command, and the log says when `bless` kills it.
+
+#### Fixes
+- A slow disk or a slow reader of the output only delays the end of `bless`. It took that for a pipe that another process holds open, so a run that had ended lost its receipt and its exit status.
+- A receipt can use the documented 64 KiB. A run ended without a receipt when its command line and its list of log parts needed more than 32 KiB.
+
+- - -
 ## v0.8.0 - 2027-01-01
 #### Features
 - `bless verify --archive FILE` checks a transferred run without unpacking it. Use the same receipt digest, run UUID and Slurm IDs that you would supply for local logs.
